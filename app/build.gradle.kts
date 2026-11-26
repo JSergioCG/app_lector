@@ -46,7 +46,11 @@ dependencies {
     implementation(libs.volley)
     implementation(libs.activity)
     implementation(libs.play.services.vision)
+    implementation(libs.security.crypto)
     testImplementation(libs.junit)
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("androidx.test:core:1.5.0")
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

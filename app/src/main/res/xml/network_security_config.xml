@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Network Security Config para release del APK.
+
+  Politica:
+  - HTTPS exigido por default.
+  - Cleartext (HTTP) permitido solo contra hosts concretos de sucursales de Casa Elena,
+    todos dentro de rangos privados (RFC 1918). Los hosts listados abajo son ejemplos
+    placeholder: el tecnico de provisioning debe reemplazarlos por los hosts reales
+    de cada sucursal antes del despliegue.
+  - Para builds debug, un overlay en app/src/debug/res/xml/network_security_config.xml
+    amplia esta lista con 127.0.0.1, localhost y 10.0.2.2.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!--
+      Placeholder: hosts cleartext permitidos en release.
+      IMPORTANTE: reemplazar con los hosts/IPs reales de las sucursales de Casa Elena
+      (todos en rangos RFC 1918). Un host no listado aqui sera rechazado por HTTP.
+    -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.1.100</domain>
+    </domain-config>
+</network-security-config>
