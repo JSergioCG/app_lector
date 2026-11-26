@@ -35,7 +35,8 @@ El operador de piso escanea un código de barras. El APK, con base URL, token Be
 2. **Given** la misma terminal, **When** el operador escanea un código cuya respuesta incluye `caaPrecioOferta` no nulo, **Then** el APK muestra el precio de oferta en pantalla.
 3. **Given** la misma terminal, **When** la respuesta trae `caaPrecioOferta` nulo, **Then** el APK no muestra sección/badge de oferta y el precio base se renderiza como único precio.
 4. **Given** la misma terminal, **When** la respuesta trae `disponibles` como cadena JSON embebida que contiene cuatro elementos, **Then** la lista de disponibilidades en pantalla puebla los cuatro elementos con sus respectivos almacén/color/talla/stock.
-5. **Given** la misma terminal, **When** el operador toca un botón de variante (color o talla) sobre un artículo ya mostrado, **Then** el APK recompone el código de barras según la selección y dispara una nueva petición con los filtros vigentes.
+5. **Given** la misma terminal, **When** el operador toca un botón de talla o color sobre un artículo ya mostrado, **Then** el APK dispara una nueva petición con `idTam` y/o `idCol` como overrides vigentes y el mismo `pos_config_id` default de la terminal.
+6. **Given** la misma terminal con una respuesta que incluye disponibilidades en varias sucursales, **When** el operador toca un botón de sucursal distinto al de la terminal, **Then** el APK dispara una nueva petición con `pos_config_id` seteado al valor de esa sucursal (tomado del campo `pos_config_id` del elemento correspondiente de `disponibles`) y el resto de filtros vigentes; el resultado renderizado refleja el stock y el precio en esa sucursal.
 
 ---
 
@@ -168,7 +169,7 @@ Las entidades del dominio ya están definidas en [specs/000-canon/domain.md](../
 
 ---
 
-### Q3 — Contrato de parámetros y rol de los botones de refinamiento → **Endpoint `code_bar + pos_config_id + idTam + idCol`; sucursal informativa en esta feature**
+### Q3 — Contrato de parámetros y rol de los botones de refinamiento → **Endpoint `code_bar + pos_config_id + idTam + idCol`; sucursal/talla/color interactivos**
 
 **Context**: La pregunta original asumía que la `PrincipalActivity` tenía un grid fijo de 25 botones de sucursal. Revisado contra la UI real: los tres sets de botones (sucursal / talla / color) se renderizan dinámicamente a partir de `disponibles` y refinan la consulta cuando el operador los toca.
 
@@ -187,16 +188,24 @@ Decisiones:
 - El parámetro legacy `id` (checksum) **se elimina** del contrato. El backend ya no lo requiere. FR-003 lo prohíbe.
 - El parámetro legacy `idAlm` **se elimina** del contrato. En lugar de mantener una tabla de alias `idAlm → pos_config_id` en el backend, el APK envía `pos_config_id` nativo de Odoo directamente. La configuración de la terminal persiste el `pos_config_id` propio; no hay mapeo por terminal.
 - Talla y color **siguen interactivos**: al tocar un botón de talla o color, el APK re-consulta con `idTam` y/o `idCol` como overrides. Al "deseleccionar" (sin selección vigente), el APK envía los parámetros como `-1` o los omite — el backend interpreta "sin filtro".
-- Sucursal **queda informativa en esta feature**: los botones de sucursal, que se pintan a partir de `disponibles`, muestran dónde hay stock pero no re-consultan el backend. El `pos_config_id` enviado siempre es el de la terminal.
-  - Razón: la respuesta del backend expone `almId` y `almNombre` por cada disponibilidad, pero no `pos_config_id`. Sin ese valor el APK no tiene forma de armar una re-consulta coherente contra otra sucursal.
-  - Deuda registrada: en una feature posterior puede evaluarse pedir al backend que exponga `pos_config_id` por cada elemento de `disponibles` y habilitar la re-consulta de sucursal. Esta feature no lo requiere.
+- Sucursal **queda interactiva en esta feature**: los botones de sucursal, poblados dinámicamente desde `disponibles`, re-consultan el backend al tocarse, con el `pos_config_id` correspondiente a la sucursal elegida. Esto requiere que el backend exponga `pos_config_id` en cada elemento de `disponibles` (ver §Dependencia de backend más abajo).
 
-**Impact on requirements**: FR-001, FR-003 y FR-018 se refinan; se agrega FR-021 sobre el estado "sucursal informativa".
+**Impact on requirements**: FR-001, FR-003 y FR-018 se refinan; se agrega FR-021 sobre la interactividad de los botones de sucursal.
 
 - **FR-001**: El APK DEBE enviar cada consulta de artículo al backend como `GET` con los parámetros de query `code_bar` (requerido), `pos_config_id` (requerido), `idTam` (opcional) e `idCol` (opcional). Cuando el operador no tiene talla o color seleccionado, el parámetro correspondiente se envía con valor `-1` o se omite; ambas formas son semánticamente equivalentes ("sin filtro").
 - **FR-003**: El APK NO DEBE enviar los parámetros `id` (checksum legacy) ni `idAlm` (alias legacy). Ambos quedan fuera del contrato.
 - **FR-018**: El APK DEBE preservar el flujo de refinamiento por variante para talla y color: tocar un botón de talla dispara una nueva consulta con `idTam` seteado; tocar un botón de color dispara una nueva consulta con `idCol` seteado; ambos pueden coexistir.
-- **FR-021** *(nuevo)*: El APK DEBE renderizar los botones de sucursal derivados de `disponibles` como informativos. Tocarlos NO DEBE disparar una nueva consulta en esta feature. El `pos_config_id` enviado en toda consulta es el configurado por la terminal.
+- **FR-021** *(nuevo)*: El APK DEBE renderizar los botones de sucursal derivados de `disponibles` como interactivos. Tocar un botón de sucursal DEBE disparar una nueva consulta con `pos_config_id` seteado al valor correspondiente a esa sucursal (obtenido del campo `pos_config_id` de cada elemento de `disponibles`). El `pos_config_id` del default de la terminal se usa solo cuando ningún botón de sucursal distinto está seleccionado.
+
+## Dependencia de backend *(coordinación con Feature B)*
+
+Esta feature depende de un ajuste menor en el backend `api_odoo`:
+
+- Cada elemento del campo `disponibles` DEBE incluir el `pos_config_id` de la sucursal a la que refiere, además del `almId` y `almNombre` que ya trae.
+- Semántica: para cualquier `almId` que aparece en una fila de `disponibles`, el `pos_config_id` incluido en esa misma fila es el valor que el APK envía como query param cuando el operador pide re-consultar esa sucursal.
+- Convención en caso de ambigüedad (una sucursal con múltiples `pos.config` visibles al lector): el backend elige la `pos.config` canónica para el lector según la regla que el equipo de Feature B defina (p. ej., menor `pos.config.id` entre las visibles); esta feature no fija esa regla, solo requiere que exista una sola respuesta por sucursal.
+
+Sin esta pieza del backend, FR-021 no es cumplible y la feature queda bloqueada en su parte interactiva de sucursal. Las otras historias (consulta nominal, provisioning, errores, release limpio) sí pueden implementarse en paralelo.
 
 ## Success Criteria *(mandatory)*
 
@@ -225,8 +234,8 @@ Decisiones:
   *Reason*: Canon ([backend-contract.md](../000-canon/backend-contract.md)) lo exige explícitamente.
 - **Assumption 7**: La pantalla de configuración del APK queda accesible al operador de piso sin barrera (Q1 resuelta como "sin barrera"). Se asume que las terminales están bajo custodia física del personal autorizado de Casa Elena y que el costo de agregar un PIN de técnico supera el riesgo de edición accidental en el entorno operativo real.
   *Reason*: Decisión del propietario del proyecto en `/speckit.clarify`; canon ([configuration.md](../000-canon/configuration.md)) deja la política de acceso como decisión per-proyecto.
-- **Assumption 8**: Los botones de sucursal de la pantalla principal quedan como superficie informativa en esta feature. El APK no re-consulta el backend cuando el operador los toca; el `pos_config_id` enviado en toda consulta es el configurado por la terminal.
-  *Reason*: El contrato actual del backend expone `almId` y `almNombre` por cada disponibilidad pero no `pos_config_id`, lo que impide una re-consulta coherente contra otra sucursal. Habilitarla requiere ampliar el contrato en una feature futura (ver resolución de Q3).
+- **Assumption 8**: El backend `api_odoo` es ampliado en una iteración breve de Feature B para incluir `pos_config_id` en cada elemento del array `disponibles`, con la semántica descrita en la sección "Dependencia de backend" del spec.
+  *Reason*: Decisión del propietario del proyecto en `/speckit.clarify`; la UX actual de la APK depende de poder re-consultar por sucursal desde los botones poblados dinámicamente; el costo de ampliar el contrato en el backend (una columna más por fila de `disponibles`) es menor que la pérdida de funcionalidad del operador.
 - **Assumption 9**: El operador puede dejar sin seleccionar talla, color, o ambos. El APK envía el parámetro correspondiente con valor `-1` o lo omite; el backend trata ambas formas como "sin filtro".
   *Reason*: Convención heredada del contrato legacy, confirmada por la Feature B al implementar los parámetros opcionales.
 
