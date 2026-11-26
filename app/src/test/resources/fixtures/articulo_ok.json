@@ -1,0 +1,22 @@
+{
+  "artId": 123,
+  "artNombre": "ROSA VITA",
+  "modNombre": "Brasier amplia cobertura",
+  "catNombre": "Patio Design",
+  "subNombre": null,
+  "pveNombre": null,
+  "mafNombre": null,
+  "matNombre": null,
+  "colNombre": "NEGRO",
+  "tamNombre": "36",
+  "cofNombre": null,
+  "almId": 1,
+  "almNombre": "VENTURA MALL",
+  "stock": 3,
+  "caaPrecio": 1539,
+  "caaPrecioOferta": 2250,
+  "basedatos": "ODOO",
+  "image_src": null,
+  "lotCodigoBarras": "77IAR00001",
+  "disponibles": "[{\"almId\":1,\"almNombre\":\"VENTURA MALL\",\"pos_config_id\":37,\"tamId\":101,\"tamNombre\":\"36\",\"colId\":205,\"colNombre\":\"NEGRO\",\"stock\":3,\"lotCodigoBarras\":\"77IAR00001\"},{\"almId\":2,\"almNombre\":\"PATIO AREZZO\",\"pos_config_id\":42,\"tamId\":102,\"tamNombre\":\"37\",\"colId\":205,\"colNombre\":\"NEGRO\",\"stock\":2,\"lotCodigoBarras\":\"77IAR00002\"},{\"almId\":3,\"almNombre\":\"CENTRAL\",\"pos_config_id\":1,\"tamId\":101,\"tamNombre\":\"36\",\"colId\":207,\"colNombre\":\"BLANCO\",\"stock\":1,\"lotCodigoBarras\":\"77IAR00003\"},{\"almId\":1,\"almNombre\":\"VENTURA MALL\",\"pos_config_id\":37,\"tamId\":103,\"tamNombre\":\"38\",\"colId\":210,\"colNombre\":\"VIOLETA\",\"stock\":5,\"lotCodigoBarras\":\"77IAR00004\"}]"
+}

@@ -1,0 +1,22 @@
+{
+  "artId": null,
+  "artNombre": null,
+  "modNombre": null,
+  "catNombre": null,
+  "subNombre": null,
+  "pveNombre": null,
+  "mafNombre": null,
+  "matNombre": null,
+  "colNombre": null,
+  "tamNombre": null,
+  "cofNombre": null,
+  "almId": null,
+  "almNombre": null,
+  "stock": null,
+  "caaPrecio": null,
+  "caaPrecioOferta": null,
+  "basedatos": "ODOO",
+  "image_src": null,
+  "lotCodigoBarras": "999NOEXISTE00",
+  "disponibles": "[]"
+}

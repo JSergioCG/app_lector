@@ -1,0 +1,14 @@
+{
+  "artId": 123,
+  "artNombre": "ROSA VITA",
+  "modNombre": "Brasier amplia cobertura",
+  "catNombre": "Patio Design",
+  "almId": 1,
+  "almNombre": "VENTURA MALL",
+  "stock": 3,
+  "caaPrecio": 1539,
+  "caaPrecioOferta": null,
+  "basedatos": "ODOO",
+  "lotCodigoBarras": "77IAR00001",
+  "disponibles": "[{\"almId\":1,\"almNombre\":\"VENTURA MALL\",\"tamId\":101,\"tamNombre\":\"36\",\"colId\":205,\"colNombre\":\"NEGRO\",\"stock\":3,\"lotCodigoBarras\":\"77IAR00001\"}]"
+}

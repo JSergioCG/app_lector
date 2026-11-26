@@ -1,7 +1,5 @@
 package com.example.appservicesce.data;
 
-import android.net.Uri;
-
 import com.android.volley.AuthFailureError;
 import com.android.volley.DefaultRetryPolicy;
 import com.android.volley.NetworkError;
@@ -15,6 +13,7 @@ import com.android.volley.toolbox.StringRequest;
 import com.example.appservicesce.config.TerminalConfig;
 
 import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
@@ -72,14 +71,29 @@ public final class ApiOdooClient {
 
     static String buildUrl(String baseUrl, QueryParams params) {
         String normalized = normalizeBaseUrl(baseUrl);
-        Uri.Builder uri = Uri.parse(normalized + ARTICULO_PATH).buildUpon();
-        uri.appendQueryParameter("code_bar", params.getCodeBar() == null ? "" : params.getCodeBar());
-        uri.appendQueryParameter("pos_config_id", Integer.toString(params.getPosConfigId()));
+        StringBuilder sb = new StringBuilder(normalized).append(ARTICULO_PATH);
+        sb.append('?');
+        appendParam(sb, "code_bar", params.getCodeBar() == null ? "" : params.getCodeBar(), false);
+        appendParam(sb, "pos_config_id", Integer.toString(params.getPosConfigId()), true);
         int tam = params.getIdTam() == null ? -1 : params.getIdTam();
         int col = params.getIdCol() == null ? -1 : params.getIdCol();
-        uri.appendQueryParameter("idTam", Integer.toString(tam));
-        uri.appendQueryParameter("idCol", Integer.toString(col));
-        return uri.build().toString();
+        appendParam(sb, "idTam", Integer.toString(tam), true);
+        appendParam(sb, "idCol", Integer.toString(col), true);
+        return sb.toString();
+    }
+
+    private static void appendParam(StringBuilder sb, String name, String value, boolean prependAmp) {
+        if (prependAmp) sb.append('&');
+        sb.append(name).append('=').append(urlEncode(value));
+    }
+
+    private static String urlEncode(String value) {
+        try {
+            return URLEncoder.encode(value, "UTF-8");
+        } catch (UnsupportedEncodingException e) {
+            // UTF-8 esta siempre disponible; nunca cae aqui.
+            return value;
+        }
     }
 
     private static String normalizeBaseUrl(String baseUrl) {
