@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "presets": {
+    "canon-core": {
+      "version": "0.2.1",
+      "source": "local",
+      "manifest_hash": "sha256:4bfaf669da2e9224bb479d3efef0dd41a24b4600e9a2c4d75f080ef98fc698a0",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "claude": [
+          "speckit.specify",
+          "speckit.clarify",
+          "speckit.checklist",
+          "speckit.plan",
+          "speckit.tasks",
+          "speckit.analyze",
+          "speckit.implement",
+          "speckit.constitution"
+        ]
+      },
+      "registered_skills": [
+        "speckit-specify",
+        "speckit-clarify",
+        "speckit-checklist",
+        "speckit-plan",
+        "speckit-tasks",
+        "speckit-analyze",
+        "speckit-implement",
+        "speckit-constitution"
+      ],
+      "installed_at": "2026-08-15T14:38:25.101078+00:00"
+    }
+  }
+}

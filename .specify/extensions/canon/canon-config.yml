@@ -1,0 +1,42 @@
+# Project-level canon extension configuration.
+#
+# Edit project.name, canon.root, branching.base, branching.types, or
+# branching.scopes for the target project, then rerun /speckit.constitution to
+# regenerate constitution metadata and the Section 6 branch strategy tables.
+project:
+  name: App Lector CE
+
+canon:
+  root: specs/000-canon
+
+branching:
+  base: main
+  types:
+    - code: feature
+      classification: Feature
+    - code: behavior
+      classification: Behavioral Change
+    - code: breaking
+      classification: Breaking Change
+    - code: bugfix
+      classification: Bug Fix
+    - code: refactor
+      classification: Refactor
+    - code: deprecat
+      classification: Deprecation
+    - code: perform
+      classification: "Non-Functional: Performance"
+    - code: security
+      classification: "Non-Functional: Security"
+    - code: devops
+      classification: "Non-Functional: DevOps"
+    - code: document
+      classification: "Non-Functional: Documentation"
+    - code: nonfunc
+      classification: "Non-Functional: Other"
+  # 'scopes' representa los ambitos del proyecto Android bajo SDD.
+  # Nomenclatura de rama: <tipo>-<scope>_<feature> (snake_case).
+  # Agrega una entrada por cada ambito que entre a SDD.
+  scopes:
+    - code: app_lector
+      description: "App Lector CE: APK Android lector de codigo de barras para Casa Elena, cliente HTTP del backend API Odoo"
