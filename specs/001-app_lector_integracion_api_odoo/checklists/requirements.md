@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain — el spec contiene **3 clarificaciones abiertas (Q1, Q2, Q3)** a resolver en `/speckit.clarify`. Están dentro del límite de 3 y priorizadas por scope/security/UX.
+- [x] No [NEEDS CLARIFICATION] markers remain — las 3 clarificaciones (Q1 acceso a config, Q2 política HTTPS, Q3 contrato de parámetros y rol de botones) se resolvieron en `/speckit.clarify` el 2026-11-26 y están registradas en la sección Clarifications del spec, con impacto reflejado en FR-001, FR-003, FR-015, FR-018, FR-020 y los nuevos FR-021, Assumption 7, 8, 9.
 - [x] Requirements are testable and unambiguous — cada FR nombra un comportamiento observable o una prohibición verificable.
 - [x] Success criteria are measurable — SC-001 a SC-006 incluyen métricas o criterios binarios inspeccionables.
 - [x] Success criteria are technology-agnostic — ninguno nombra un framework, lenguaje, o librería.
@@ -37,5 +37,7 @@
 
 ## Notes
 
-- Items marked incomplete (las 3 clarificaciones) requieren resolución vía `/speckit.clarify` antes de pasar a `/speckit.plan`.
+- Las 3 clarificaciones (Q1, Q2, Q3) están resueltas. El spec está listo para `/speckit.plan`.
 - El spec sigue el patrón "bootstrap delta framing" de la skill: describe la entrega incremental contra canon sin reproducir canon.
+- La resolución de Q3 descubrió una interpretación errónea inicial del grid de sucursales (se creyó fijo; es dinámico y poblado desde `disponibles`). El spec se actualizó con la semántica real.
+- La resolución de Q3 también incluyó una iteración con la sesión de Feature B (`api_odoo`): el backend ahora acepta `idTam` e `idCol` como filtros opcionales, y descarta `id` legacy e `idAlm`. Contrato final del endpoint fijado en §Clarifications Q3.

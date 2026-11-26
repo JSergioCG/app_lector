@@ -104,9 +104,9 @@ La auto-consulta de prueba quemada en código (`PrincipalActivity.java:528`) y c
 
 #### Consulta del backend
 
-- **FR-001**: El APK DEBE enviar cada consulta de artículo al backend como `GET` con los parámetros de query `code_bar` (requerido) y `pos_config_id` (requerido), y los filtros opcionales de variante que el operador haya seleccionado.
+- **FR-001**: El APK DEBE enviar cada consulta de artículo al backend como `GET` con los parámetros de query `code_bar` (requerido), `pos_config_id` (requerido), `idTam` (opcional) e `idCol` (opcional). Cuando el operador no tiene talla o color seleccionado, el parámetro correspondiente se envía con valor `-1` o se omite; ambas formas son semánticamente equivalentes ("sin filtro"). Ver [Clarifications §Q3](#q3--contrato-de-parámetros-y-rol-de-los-botones-de-refinamiento--endpoint-code_bar--pos_config_id--idtam--idcol-sucursal-informativa-en-esta-feature).
 - **FR-002**: El APK DEBE adjuntar a cada consulta el header `Authorization: Bearer <token>`.
-- **FR-003**: El APK NO DEBE enviar el parámetro `id` (checksum legacy del sistema viejo): se retira del contrato.
+- **FR-003**: El APK NO DEBE enviar los parámetros `id` (checksum legacy) ni `idAlm` (alias legacy del warehouse). Ambos quedan fuera del contrato del nuevo backend.
 - **FR-004**: El APK DEBE resolver la base URL a partir de la configuración persistida de la terminal; no DEBE existir una URL por defecto hardcodeada que apunte a un backend real.
 - **FR-005**: El APK DEBE parsear la respuesta JSON del backend respetando los nombres de campo del contrato declarado por el canon ([backend-contract.md](../000-canon/backend-contract.md)), tolerando valores nulos en campos opcionales.
 - **FR-006**: El APK DEBE deserializar el campo `disponibles` como cadena JSON embebida (string → array) y poblar la lista de disponibilidades a partir del resultado.
@@ -127,15 +127,16 @@ La auto-consulta de prueba quemada en código (`PrincipalActivity.java:528`) y c
 
 #### Seguridad y transporte
 
-- **FR-015**: El APK DEBE usar HTTPS para hablar con el backend en builds de release (ver clarification Q2 para la política exacta).
+- **FR-015**: El APK DEBE aceptar únicamente HTTPS como esquema de base URL en builds de release, con excepción de direcciones en los rangos RFC 1918 (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), para las que admite HTTP. Debe existir una Network Security Configuration que declare explícitamente esos rangos como cleartext-admitidos y rechace cualquier otro HTTP en release. HTTP contra `localhost`, `127.0.0.1` y `10.0.2.2` se admite únicamente en builds de debug.
 - **FR-016**: El APK NO DEBE registrar el token Bearer en logs del sistema, en mensajes de error mostrados al operador, ni en reportes de crash.
 - **FR-017**: Los artefactos de depuración (códigos hardcodeados, auto-consultas al abrir pantalla, tokens falsos) NO DEBEN formar parte del artefacto de release del APK.
 
 #### Preservación del flujo existente
 
-- **FR-018**: El APK DEBE preservar el flujo de refinamiento por variante descrito en [ui-flow.md](../000-canon/ui-flow.md): tocar un botón de variante dispara una nueva consulta con los filtros vigentes.
+- **FR-018**: El APK DEBE preservar el flujo de refinamiento por variante para talla y color: tocar un botón de talla dispara una nueva consulta con `idTam` seteado; tocar un botón de color dispara una nueva consulta con `idCol` seteado; ambos pueden coexistir. Ver [Clarifications §Q3](#q3--contrato-de-parámetros-y-rol-de-los-botones-de-refinamiento--endpoint-code_bar--pos_config_id--idtam--idcol-sucursal-informativa-en-esta-feature).
 - **FR-019**: El APK DEBE preservar la regla de disparo actual (consulta cuando el código completo está presente en el campo de barras) sin cambios observables en la latencia percibida por el operador respecto al comportamiento actual bajo backend disponible.
-- **FR-020**: El APK NO DEBE introducir en esta feature cambios en los layouts XML existentes, ni cambios de tema visual, ni migración a Material 3; el único layout nuevo admisible es el de la pantalla de configuración si se decide que tenga vida propia (ver clarification Q3).
+- **FR-020**: El APK NO DEBE introducir en esta feature cambios en los layouts XML existentes, ni cambios de tema visual, ni migración a Material 3; el único layout nuevo admisible es el de la pantalla de configuración si se decide que tenga vida propia (decisión de nivel de implementación, no de spec).
+- **FR-021**: El APK DEBE renderizar los botones de sucursal derivados de `disponibles` como informativos. Tocarlos NO DEBE disparar una nueva consulta en esta feature. El `pos_config_id` enviado en toda consulta es el configurado por la terminal. Ver [Clarifications §Q3](#q3--contrato-de-parámetros-y-rol-de-los-botones-de-refinamiento--endpoint-code_bar--pos_config_id--idtam--idcol-sucursal-informativa-en-esta-feature).
 
 ### Key Entities
 
@@ -144,62 +145,58 @@ Las entidades del dominio ya están definidas en [specs/000-canon/domain.md](../
 - **Configuración de terminal**: tripleta (base URL, token Bearer, `pos_config_id`) persistida localmente. El token vive cifrado. Los otros dos valores viven en preferencias no cifradas.
 - **Estado de consulta**: valor enumerado que la UI usa para renderizar el resultado o uno de los seis estados de error distinguibles. Vive en memoria; no se persiste entre sesiones.
 
-## Clarifications *(resolver antes de `/speckit.plan`)*
+## Clarifications *(resueltas 2026-11-26)*
 
-### Q1 — Nivel de acceso a la configuración
+### Q1 — Nivel de acceso a la configuración → **Sin barrera (opción A)**
 
-**Context**: FR-007 obliga a tener una superficie de configuración dentro del APK; FR-010 pide no mostrar el token en claro por defecto. El canon ([configuration.md](../000-canon/configuration.md)) dice que el operador de piso no edita configuración, pero el APK actual tiene su pantalla `ActivityConfig` accesible sin barreras.
+**Context**: FR-007 obliga a tener una superficie de configuración dentro del APK; FR-010 pide no mostrar el token en claro por defecto. El APK actual tiene su pantalla `ActivityConfig` accesible sin barreras.
 
-**What we need to know**: ¿La pantalla de configuración queda accesible desde la UI principal sin restricción (como hoy), o se exige una barrera (PIN de técnico, gesto oculto, flag de debug build) para alcanzarla?
+**Decision**: la pantalla de configuración queda accesible desde la UI principal sin restricción, igual que hoy. Se asume que las terminales están físicamente en manos del personal autorizado y que el riesgo de edición accidental es bajo. FR-010 sigue aplicando: el token no se muestra en claro por defecto.
 
-**Suggested Answers**:
-
-| Option | Answer | Implications |
-|--------|--------|--------------|
-| A | Sin barrera, misma accesibilidad que hoy. | Menor fricción operativa. Riesgo: un operador puede entrar al menú y editar el token o el `pos_config_id` por accidente o a propósito. |
-| B | Barrera por PIN de técnico de 4-6 dígitos, configurable y persistido localmente. | Reduce el riesgo de edición accidental; introduce un valor nuevo (PIN) en la configuración y su UX. |
-| C | La configuración solo se alcanza en builds de debug; en release vive detrás de un gesto oculto (p. ej. long-press largo en un área neutra). | Protección implícita; la documentación de provisioning debe enseñar el gesto al técnico. |
-| Custom | Otra. | — |
-
-**Your choice**: _[Pendiente]_
+**Impact on requirements**: ningún FR cambia; se registra la decisión como Assumption 7 (ver sección Assumptions).
 
 ---
 
-### Q2 — Política de HTTPS en release
+### Q2 — Política de HTTPS en release → **HTTPS + HTTP a RFC 1918 (opción B)**
 
-**Context**: La constitución §14 dice que la red en producción es HTTPS, con excepción permitida para hosts de desarrollo bien conocidos declarados por Network Security Configuration y por tipo de build. En las sucursales de Casa Elena, la red interna puede servir al backend por HTTP si éste está en la misma LAN.
+**Context**: La constitución §14 permite HTTP contra hosts de desarrollo bien conocidos declarados por Network Security Configuration y por tipo de build.
 
-**What we need to know**: ¿La política para builds de release es HTTPS obligatorio sin excepciones, o se admite HTTP contra rangos privados (LAN interna RFC 1918) también en release?
+**Decision**: builds de release admiten HTTPS por defecto y HTTP únicamente contra rangos privados `10.0.0.0/8`, `172.16.0.0/12` y `192.168.0.0/16`, declarado explícitamente en la Network Security Configuration. HTTP contra IPs públicas queda prohibido en release. HTTP contra `localhost`, `127.0.0.1` y `10.0.2.2` sigue admitido en debug.
 
-**Suggested Answers**:
-
-| Option | Answer | Implications |
-|--------|--------|--------------|
-| A | HTTPS obligatorio en release, sin excepciones. HTTP solo en debug builds. | Mayor seguridad, requiere que el backend en cada sucursal tenga certificado (incluso self-signed admitido vía configuración). |
-| B | HTTPS en release por defecto, pero se admite HTTP contra 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 declarado en Network Security Configuration. | Flexibilidad operativa; mantiene prohibición de HTTP contra IPs públicas. |
-| C | HTTP admitido sin restricciones en release para esta feature; endurecer política en feature posterior. | Deuda explícita. Solo aceptable si el despliegue inmediato lo exige. |
-| Custom | Otra. | — |
-
-**Your choice**: _[Pendiente]_
+**Impact on requirements**: FR-015 se refina:
+- **FR-015**: El APK DEBE aceptar únicamente HTTPS como esquema de base URL en release, con excepción de direcciones en los rangos RFC 1918 (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), para las que admite HTTP. Debe existir una Network Security Configuration que declare explícitamente estos rangos como cleartext-admitidos y rechace cualquier otro HTTP en release.
 
 ---
 
-### Q3 — Destino del selector de sucursal existente
+### Q3 — Contrato de parámetros y rol de los botones de refinamiento → **Endpoint `code_bar + pos_config_id + idTam + idCol`; sucursal informativa en esta feature**
 
-**Context**: Hoy la `PrincipalActivity` tiene un grid de 25 botones de sucursal (más la lista embebida en `ActivityConfig.java:44-68`) pensado para que el operador elija a qué almacén consultar. En el nuevo modelo cada terminal tiene UN `pos_config_id` fijo; la idea de que el operador cambie de sucursal desde la UI principal deja de tener sentido.
+**Context**: La pregunta original asumía que la `PrincipalActivity` tenía un grid fijo de 25 botones de sucursal. Revisado contra la UI real: los tres sets de botones (sucursal / talla / color) se renderizan dinámicamente a partir de `disponibles` y refinan la consulta cuando el operador los toca.
 
-**What we need to know**: ¿Qué pasa con ese grid de 25 botones en esta feature?
+El backend `api_odoo` aceptaba inicialmente solo `code_bar + pos_config_id`. En coordinación con la sesión de Feature B, el contrato final del endpoint queda:
 
-**Suggested Answers**:
+```
+GET /api/v1/articulo
+  ?code_bar=<string>
+  &pos_config_id=<int>
+  &idTam=<int, opcional, -1 o ausente = sin filtro de talla>
+  &idCol=<int, opcional, -1 o ausente = sin filtro de color>
+```
 
-| Option | Answer | Implications |
-|--------|--------|--------------|
-| A | Se mantiene visible pero no interactivo; muestra únicamente la sucursal configurada (sin permitir cambiar). | Cambio UI mínimo; conserva el aspecto actual. |
-| B | Se oculta/retira en esta feature. La lista de 25 IDs hardcodeada en `ActivityConfig.java` queda sin uso. | Menos ruido visual, pero sí toca layouts (contradice FR-020). Requiere revisar FR-020 o excepcionar. |
-| C | Se reinterpreta: cada botón envía un `pos_config_id` distinto almacenado en una tabla local de mapeo configurada por el técnico. | Mayor flexibilidad operativa (un operador puede consultar stock en otra sucursal desde la misma terminal); amplía scope de la feature. |
-| Custom | Otra. | — |
+Decisiones:
 
-**Your choice**: _[Pendiente]_
+- El parámetro legacy `id` (checksum) **se elimina** del contrato. El backend ya no lo requiere. FR-003 lo prohíbe.
+- El parámetro legacy `idAlm` **se elimina** del contrato. En lugar de mantener una tabla de alias `idAlm → pos_config_id` en el backend, el APK envía `pos_config_id` nativo de Odoo directamente. La configuración de la terminal persiste el `pos_config_id` propio; no hay mapeo por terminal.
+- Talla y color **siguen interactivos**: al tocar un botón de talla o color, el APK re-consulta con `idTam` y/o `idCol` como overrides. Al "deseleccionar" (sin selección vigente), el APK envía los parámetros como `-1` o los omite — el backend interpreta "sin filtro".
+- Sucursal **queda informativa en esta feature**: los botones de sucursal, que se pintan a partir de `disponibles`, muestran dónde hay stock pero no re-consultan el backend. El `pos_config_id` enviado siempre es el de la terminal.
+  - Razón: la respuesta del backend expone `almId` y `almNombre` por cada disponibilidad, pero no `pos_config_id`. Sin ese valor el APK no tiene forma de armar una re-consulta coherente contra otra sucursal.
+  - Deuda registrada: en una feature posterior puede evaluarse pedir al backend que exponga `pos_config_id` por cada elemento de `disponibles` y habilitar la re-consulta de sucursal. Esta feature no lo requiere.
+
+**Impact on requirements**: FR-001, FR-003 y FR-018 se refinan; se agrega FR-021 sobre el estado "sucursal informativa".
+
+- **FR-001**: El APK DEBE enviar cada consulta de artículo al backend como `GET` con los parámetros de query `code_bar` (requerido), `pos_config_id` (requerido), `idTam` (opcional) e `idCol` (opcional). Cuando el operador no tiene talla o color seleccionado, el parámetro correspondiente se envía con valor `-1` o se omite; ambas formas son semánticamente equivalentes ("sin filtro").
+- **FR-003**: El APK NO DEBE enviar los parámetros `id` (checksum legacy) ni `idAlm` (alias legacy). Ambos quedan fuera del contrato.
+- **FR-018**: El APK DEBE preservar el flujo de refinamiento por variante para talla y color: tocar un botón de talla dispara una nueva consulta con `idTam` seteado; tocar un botón de color dispara una nueva consulta con `idCol` seteado; ambos pueden coexistir.
+- **FR-021** *(nuevo)*: El APK DEBE renderizar los botones de sucursal derivados de `disponibles` como informativos. Tocarlos NO DEBE disparar una nueva consulta en esta feature. El `pos_config_id` enviado en toda consulta es el configurado por la terminal.
 
 ## Success Criteria *(mandatory)*
 
@@ -226,6 +223,12 @@ Las entidades del dominio ya están definidas en [specs/000-canon/domain.md](../
   *Reason*: Convención Odoo; canon no lo fija explícitamente.
 - **Assumption 6**: El esquema de parsing del campo `disponibles` como string JSON embebido se preserva durante toda la vida de esta versión del endpoint; cualquier cambio del backend a este respecto es un cambio de contrato que requiere otra feature.
   *Reason*: Canon ([backend-contract.md](../000-canon/backend-contract.md)) lo exige explícitamente.
+- **Assumption 7**: La pantalla de configuración del APK queda accesible al operador de piso sin barrera (Q1 resuelta como "sin barrera"). Se asume que las terminales están bajo custodia física del personal autorizado de Casa Elena y que el costo de agregar un PIN de técnico supera el riesgo de edición accidental en el entorno operativo real.
+  *Reason*: Decisión del propietario del proyecto en `/speckit.clarify`; canon ([configuration.md](../000-canon/configuration.md)) deja la política de acceso como decisión per-proyecto.
+- **Assumption 8**: Los botones de sucursal de la pantalla principal quedan como superficie informativa en esta feature. El APK no re-consulta el backend cuando el operador los toca; el `pos_config_id` enviado en toda consulta es el configurado por la terminal.
+  *Reason*: El contrato actual del backend expone `almId` y `almNombre` por cada disponibilidad pero no `pos_config_id`, lo que impide una re-consulta coherente contra otra sucursal. Habilitarla requiere ampliar el contrato en una feature futura (ver resolución de Q3).
+- **Assumption 9**: El operador puede dejar sin seleccionar talla, color, o ambos. El APK envía el parámetro correspondiente con valor `-1` o lo omite; el backend trata ambas formas como "sin filtro".
+  *Reason*: Convención heredada del contrato legacy, confirmada por la Feature B al implementar los parámetros opcionales.
 
 ## Migración y provisioning *(opcional por Behavioral Change, incluido por relevancia operativa)*
 
