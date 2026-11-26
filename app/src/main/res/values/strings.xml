@@ -13,4 +13,27 @@
     <string name="title_activity_main_tabs">MainActivityTabs</string>
     <string name="tab_text_1">Detalle</string>
     <string name="tab_text_2">Sucursales</string>
+
+    <!-- Estados de error distinguibles (feature 001). Cada mensaje es accionable. -->
+    <string name="error_article_not_found">Articulo no encontrado para ese codigo de barras.</string>
+    <string name="error_network_failure">Fallo de red: revisa la conexion y volvé a intentar.</string>
+    <string name="error_authentication_rejected">Autenticacion rechazada. Pedi al tecnico un token nuevo y actualizalo en la configuracion.</string>
+    <string name="error_backend_unavailable">Backend no disponible. Reintentá en unos minutos.</string>
+    <string name="error_configuration_incomplete">Configuracion incompleta: falta %1$s. Entrá a Configuracion para completarla.</string>
+    <string name="error_parse_failure">La respuesta del backend no se pudo interpretar. Avisá al soporte si persiste.</string>
+
+    <!-- Labels y hints de la pantalla de configuracion (feature 001) -->
+    <string name="config_base_url_label">URL base del backend</string>
+    <string name="config_base_url_hint">https://… o http://…</string>
+    <string name="config_token_label">Token Bearer</string>
+    <string name="config_token_hint">Token emitido por el administrador</string>
+    <string name="config_pos_config_id_label">ID del punto de venta (pos_config_id)</string>
+    <string name="config_pos_config_id_hint">Ej. 1</string>
+    <string name="config_token_show">Mostrar</string>
+    <string name="config_token_hide">Ocultar</string>
+    <string name="config_save">Guardar configuracion</string>
+    <string name="config_invalid_url">URL invalida. Debe empezar con http:// o https:// y no incluir credenciales.</string>
+    <string name="config_invalid_token">El token no puede estar vacio.</string>
+    <string name="config_invalid_pos_config_id">pos_config_id debe ser un entero positivo.</string>
+    <string name="config_saved">Configuracion guardada.</string>
 </resources>

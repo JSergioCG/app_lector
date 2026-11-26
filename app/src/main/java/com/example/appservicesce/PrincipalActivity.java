@@ -77,6 +77,13 @@ import com.android.volley.toolbox.BasicNetwork;
 import com.android.volley.toolbox.DiskBasedCache;
 import com.android.volley.toolbox.HurlStack;
 import com.android.volley.toolbox.StringRequest;
+import com.example.appservicesce.config.ConfigStore;
+import com.example.appservicesce.config.TerminalConfig;
+import com.example.appservicesce.data.ArticuloRepository;
+import com.example.appservicesce.data.QueryParams;
+import com.example.appservicesce.data.QueryState;
+import com.example.appservicesce.model.Articulo;
+import com.example.appservicesce.model.Disponibilidad;
 import com.google.android.gms.vision.CameraSource;
 import com.google.android.gms.vision.Detector;
 import com.google.android.gms.vision.barcode.Barcode;
@@ -118,13 +125,16 @@ public class PrincipalActivity extends AppCompatActivity {
     private TextView barcodeText;
     private String barcodeData;
 
-    private final String server_url = "http://45.194.52.165/mvcapicontroller/api/articulo";
-    //private String server_url = "http://192.168.0.101/mvcapicontroller/api/articulo";
+    // Backend URL ya no vive hardcodeada aqui; se arma en ApiOdooClient a partir de
+    // TerminalConfig persistido en ConfigStore (feature 001).
 
     private int i = 0;
-    private String server_url_product = "";
     NavigationView btnRequest;
-    RequestQueue requestQueue;
+    // Estado para re-consulta por sucursal (feature 001): sobreescribe pos_config_id
+    // default de la terminal cuando el operador toca un boton de sucursal distinta.
+    private Integer posConfigIdOverride = null;
+    // Ultimo resultado para re-consulta por talla/color.
+    private Articulo lastArticulo = null;
     private static final String TAG = MainActivityTabs.class.getName();
 
     public boolean sw = true;
@@ -258,217 +268,7 @@ public class PrincipalActivity extends AppCompatActivity {
             public void onTextChanged(CharSequence s, int i, int i1, int i2) {
                 Log.i("aqui",s.toString());
                 if(s.length() == 13){
-
-                    String codebar = textCodeBar.getText().toString();
-                    Cache cache = new DiskBasedCache(getCacheDir(),1024*1024);
-                    Network network = new BasicNetwork(new HurlStack());
-                    requestQueue = new RequestQueue(cache,network);
-                    requestQueue.start();
-
-                    if(idColor == -1){
-                        idAlmacen = confAlmacen;
-                        idTalla = -1;
-                    }
-
-                    long uniqueNum =  (bitSuc+idAlmacen)+(bitTam+idTalla)+(bitCol+idColor); //UUID.randomUUID().getMostSignificantBits() & Long.MAX_VALUE;
-
-                    server_url_product = server_url + "?id=" + uniqueNum + "&code_bar=" + codebar + "&idAlm=" + idAlmacen + "&idTam="+ idTalla + "&idCol=" + idColor;
-                    Log.i("URL1", server_url_product);
-                    StringRequest stringRequest = new StringRequest(Request.Method.GET, server_url_product, new Response.Listener<String>() {
-                        @Override
-                        public void onResponse(String response) {
-                            //Toast.makeText(getApplicationContext(),"Response :" + response.toString(), Toast.LENGTH_LONG).show();//display the response on screen
-                            //Snackbar.make(view, response.toString(), Snackbar.LENGTH_LONG).setAction("Action", null).setAnchorView(R.id.fab).show();
-                            Log.d(TAG, response.toString());
-                            String json;
-                            json = response;
-                            try {
-
-                                JSONObject obj = new JSONObject(json);
-
-                                Log.d("My App", obj.toString());
-
-                                //Log.d("afoImagen value ", obj.getString("afoImagen"));
-
-                                /*viewPager.setCurrentItem(0, true);
-                                sectionsPagerAdapter.getItem(0).home_title.setText(app.getCurrentPodcast().getTitle());*/
-
-                                /*EditText etTextInput = fView.findViewById(R.id.places_autocomplete_search_input);
-                                etTextInput.setTextColor(Color.WHITE);
-                                etTextInput.setHintTextColor(Color.WHITE);
-                                etTextInput.setTextSize(12.5f);*/
-                                String url_image = obj.getString("image_src");
-                                String href = "";
-                                String image = "REFERENCIAL";
-                                if(!TextUtils.isEmpty(url_image) && !url_image.equals("null")){
-                                    href = "href='"+url_image+"'";
-                                    image = "SHOPIFY";
-                                }
-
-                                String caaPrecio = obj.getString("caaPrecio");
-                                String caaPrecioOferta = obj.getString("caaPrecioOferta");
-                                float precio = 0;
-                                float precioOferta = 0;
-                                float tipoCambio = Float.parseFloat(obj.getString("tcavalor"));
-
-                                if(!TextUtils.isEmpty(caaPrecio) && !caaPrecio.equals("null"))
-                                    precio = Float.parseFloat(caaPrecio);
-                                if(!TextUtils.isEmpty(caaPrecioOferta) && !caaPrecioOferta.equals("null"))
-                                    precioOferta = Float.parseFloat(caaPrecioOferta);
-
-                                int catId = Integer.parseInt(obj.getString("catId"));
-                                int camIdExcep = Integer.parseInt(obj.getString("camIdExcep"));
-
-                                String basedatos = obj.getString("basedatos");
-                                String database = "";
-                                if(basedatos.equals("LOCAL")) {
-                                    database = "<font size='50' color=#FF0000><b>" + String.format("%.0f", precio * tipoCambio) + "</b> Bs.</font><br>";
-                                }else if(basedatos.equals("PRODUCCION")) {
-                                    if (precioOferta > 0) {
-                                        database = "<font size='50'><b><strike>" + String.format("%.0f", precio * tipoCambio) + "</b> Bs.</strike> <b>" + String.format("%.0f", precioOferta * tipoCambio) + "</b> Bs.</font><br>";
-                                    }else /*if (catId == 1 && camIdExcep == 0) {
-                                        float precio100 = precio * tipoCambio;
-                                        float porc30 = ((precio100*70)/100);
-                                        float porc40 = ((precio100*60)/100);
-                                        float porc50 = ((precio100*50)/100);
-                                        database = "<b><strike>" + String.format("%.0f", precio * tipoCambio) + " Bs.</strike></b> <br><b><font color=#444444>(-30%):</font> <font color=#FF0000>" + String.format("%.0f", porc30) + " Bs.</font></b> <br><b><font color=#444444>(-40%):</font> <font color=#FF0000>" + String.format("%.0f", porc40) + " Bs.</font></b> <br><b><font color=#444444>(-50%):</font> <font color=#FF0000>" + String.format("%.0f", porc50) + " Bs.</font></b></font><br>";
-                                    }else*/
-                                    {
-                                        database = "<font size='50'><b>" + String.format("%.0f", precio * tipoCambio) + "</b> Bs.</font><br>";
-                                    }
-                                }
-                                String text_1 =
-                                        "<table><tbody>" +
-                                        "<tr><td><b><font color=#444444>PRECIO:</b> <b>"+database+"</b></font></td></tr><br>" +
-                                        "<tr><td><b><font color=#444444>ALMACEN:</font></b> "+obj.getString("almNombre").toUpperCase()+"</td></tr><br>" +
-                                        "<tr><td><b><font color=#444444>PROOVEEDOR:</font></b> "+obj.getString("pveNombre").toUpperCase()+"</td></tr><br>" +
-                                        //"<tr><td><b><font color=#444444>CATEGORIA:</font></b> <font color=#0173B7>"+obj.getString("catNombre").toUpperCase()+"</font></td></tr><br>" +
-                                        "<tr><td><b><font color=#444444>MATERIAL F.:</font></b> "+obj.getString("mafNombre").toUpperCase()+"</td></tr><br>" +
-                                        //"<tr><td><b><font color=#444444>COLOR F.:</font></b> "+obj.getString("cofNombre").toUpperCase()+"</td></tr><br>" +
-
-
-                                        //"<tr><td><strong>Codigo:</strong> <a target='_blank' "+href+" >"+obj.getString("lotCodigoBarras")+"</a></td></tr><br>"+
-                                        //"<tr><td><strong>Shopify:</strong> <a target='_blank' href='"+obj.getString("image_src")+"'>ver mas...</a></td></tr><br>"+
-                                        "</tbody></table>";
-
-                                //txt_home_1.setText(Html.fromHtml(text_1)); view_pager
-                                LinearLayout linearLayout = (LinearLayout)findViewById(R.id.linear_Layout_Details); //inflater.inflate(R.layout.fragment_main, container, false);
-                                TextView textView1 = ((TextView) linearLayout. findViewById(R.id.textViewDetails1));
-                                //Toast.makeText(getApplicationContext(),"Response :" + textView1.getId(), Toast.LENGTH_LONG).show();
-                                textView1.setTextSize(textInter);
-                                textView1.setText(Html.fromHtml(text_1));
-                                textView1.setTag(url_image);
-
-
-
-                                String text_2 = "<table><tbody>" +
-                                        "<tr><td><b><font color=#444444>TALLA:</font></b> "+obj.getString("tamNombre").toUpperCase()+"</td></tr><br>" +
-                                        "<tr><td><b><font color=#444444>MODELO:</font></b> "+obj.getString("modNombre").toUpperCase()+"</td></tr><br>" +
-                                        //"<tr><td><b><font color=#444444>SUBCATEGORIA:</font></b> <font color=#0173B7>"+obj.getString("subNombre").toUpperCase()+"</font></td></tr><br>" +
-                                        //"<tr><td><b><font color=#444444>MATERIAL:</font></b> <font color=#0173B7>"+obj.getString("matNombre").toUpperCase()+"</font></td></tr><br>" +
-                                        "<tr><td><b><font color=#444444>COLOR:</font></b> "+obj.getString("colNombre").toUpperCase()+"</td></tr><br>" +
-                                        //"<tr><td><b><font color=#444444>STOCK:</font></b> "+obj.getString("stock")+" <b><font color=#444444>VENDIDOS:</font></b> <font color=#FF0000>"+obj.getString("cantVenta")+"</font></td></tr><br>" +
-                                        "<tr><td><b><font color=#444444>IMAGEN:</font></b> <a target='_blank' "+href+" >"+image+"</a></td></tr><br>"+
-                                        "<tr><td><b><font color=#444444>REFERENCIA:</font></b> "+obj.getString("artNombre")+"</td></tr><br>" +
-                                        "</tbody></table>";
-                                        //"<h1><strong>Disponibles</strong></h1>";
-                                //"<div><strong>Temporada:</strong> "+obj.getString("temNombre")+"</div>"+
-                                //"<div><strong>Gestion:</strong> "+obj.getString("gesNombre")+"</div>"+
-
-                                ;
-
-                                String dispo = "";
-                                //JSONObject jsonObj = new JSONObject(obj.getString("disponibles"));
-                                //JSONObject first = new JSONArray(obj.getString("disponibles")).getJSONObject(0);
-                                JSONArray jsonArray = new JSONArray(obj.getString("disponibles"));
-
-                                List<Shoes> listShoes= new ArrayList<Shoes>();
-
-                                for (int i = 0; i < jsonArray.length(); i++) {
-                                    JSONObject jsonObject = jsonArray.getJSONObject(i);
-
-                                    int idalm=Integer.parseInt(jsonObject.getString("almId"));
-                                    int idcol=Integer.parseInt(jsonObject.getString("colId"));
-                                    int idtam=Integer.parseInt(jsonObject.getString("tamId"));
-
-                                    String alm=jsonObject.getString("almNombre");
-                                    String col=jsonObject.getString("colNombre");
-                                    String tam=jsonObject.getString("tamNombre");
-                                    //dispo = dispo + "<div><strong>"+alm+":</strong> "+col+" "+tam+"</div>";
-                                    String codigo=jsonObject.getString("lotCodigoBarras");
-                                    //Log.i("JsonArray",alm+"-"+tam+"-"+col);
-                                    Shoes shoes = new Shoes(idalm,alm,idtam,tam,idcol,col,codigo);
-                                    listShoes.add(shoes);
-                                }
-
-                                //Log.i("first", first.toString());
-                                //text_2 = text_2 + dispo;
-                                //txt_home_2.setText(Html.fromHtml(text_2));
-                                //ViewPager rootView2 = (ViewPager)findViewById(R.id.view_pager2); //inflater.inflate(R.layout.fragment_main, container, false);
-                                TextView textView2 = ((TextView) linearLayout. findViewById(R.id.textViewDetails2));
-                                //Toast.makeText(getApplicationContext(),"Response :" + textView2.getId(), Toast.LENGTH_LONG).show();
-                                textView2.setTextSize(textInter);
-                                textView2.setText(Html.fromHtml(text_2));
-
-
-
-                                imageView.setImageResource(R.drawable.ic_menu_camera);
-                                //new ImageLoadTask("https://colibri2.com/sigece/16.gif", imageView).execute();
-                                // Adding the gif here using glide library
-                                //Glide.with(this).load(R.drawable.android).into(imageView);
-
-                                if(!TextUtils.isEmpty(url_image) && !url_image.equals("null")) {
-                                    new Handler().postDelayed(new Runnable() {
-                                        @Override
-                                        public void run() {
-                                            if (isDestroyed())
-                                                return;
-                                            new ImageLoadTask(url_image, imageView).execute();
-                                        }
-                                    },100);
-
-                                    //Log.i("SRC",url_image);
-                                }else{
-                                    String encodedImage = obj.getString("afoImagen");
-                                    if(!TextUtils.isEmpty(encodedImage) && !encodedImage.equals("null")){
-                                        byte[] decodedString = Base64.decode(encodedImage, Base64.DEFAULT);
-                                        Bitmap decodedByte = BitmapFactory.decodeByteArray(decodedString, 0, decodedString.length);
-                                        imageView.setImageBitmap(decodedByte);
-                                    }
-                                }
-
-                                deleteButtons();
-                                createButtons(listShoes, textCodeBar);
-
-                                //HABILITAR SI SOLO QUIEREN VER EL DE SU SUCURSAL
-                                int almId = Integer.parseInt(obj.getString("almId"));
-                                LinearLayout ls = (LinearLayout) findViewById(R.id.linear_Layout_Buttons_Sucursal);
-                                Button button = (Button) ls.findViewById(bitSuc + almId);
-                                if(button != null)
-                                    button.callOnClick();
-                                else
-                                    Log.i("SUCURSAL", "Button not exist" );
-
-                            } catch (Throwable tx) {
-                                disabledQuerty(textCodeBar);
-                                Toast.makeText(getApplicationContext(),"Error de Conversión JSON" , Toast.LENGTH_LONG).show();
-                                Log.e("My App", "Could not parse malformed JSON: " + json );
-                            }
-
-                            requestQueue.stop();
-                            disabledQuerty(textCodeBar);
-                        }
-                    }, new Response.ErrorListener() {
-                        @Override
-                        public void onErrorResponse(VolleyError error) {
-                            disabledQuerty(textCodeBar);
-                            Toast.makeText(getApplicationContext(),"Error de Conexión 404" , Toast.LENGTH_LONG).show();
-                            Log.i(TAG,"Error :" + error.toString());
-                        }
-                    });
-
-                    requestQueue.add(stringRequest);
-                    //disabledQuerty(textCodeBar);
+                    triggerQuery(textCodeBar.getText().toString());
                 }
             }
 
@@ -525,8 +325,11 @@ public class PrincipalActivity extends AppCompatActivity {
             }
         });*/
 
-        textCodeBar.setText("294672I24R611");
-        //textCodeBar.setText("183940I24R607");
+        // Auto-prefill de codigo de prueba: solo en builds de debug (FR-017).
+        if (BuildConfig.DEBUG) {
+            textCodeBar.setText("294672I24R611");
+            //textCodeBar.setText("183940I24R607");
+        }
 
     }
 
@@ -680,6 +483,18 @@ public class PrincipalActivity extends AppCompatActivity {
                         idAlmacen = shoes.getIdAlmacen();
                                 //v.setBackgroundDrawable(getResources().getDrawable(R.drawable.whatever));
                         enabledButtons(listShoes,idAlmacen,-1,-1);
+
+                        // FR-021: re-consulta contra esa sucursal usando su pos_config_id.
+                        // Si no vino (regresion del backend), queda visual, no re-consulta.
+                        Integer posConfigIdForButton = shoes.getPosConfigId();
+                        if (posConfigIdForButton != null && posConfigIdForButton > 0) {
+                            posConfigIdOverride = posConfigIdForButton;
+                            idTalla = -1;
+                            idColor = -1;
+                            triggerQuery(textCodeBar.getText().toString());
+                        } else {
+                            Log.w("SUCURSAL", "Boton sin pos_config_id: no se re-consulta");
+                        }
                     }
                 });
             }
@@ -1259,5 +1074,192 @@ public class PrincipalActivity extends AppCompatActivity {
             //lo.addView(la);
         }
     }*/
+
+    // ---------------------------------------------------------------------
+    // Feature 001: puente entre la UI legacy y el nuevo ArticuloRepository.
+    // ---------------------------------------------------------------------
+
+    private void triggerQuery(String codeBar) {
+        final App app = App.getInstance();
+        if (app == null) {
+            renderError(QueryState.ErrorKind.PARSE_FAILURE, java.util.Collections.<String>emptyList());
+            return;
+        }
+        final ArticuloRepository repo = app.getArticuloRepository();
+        TerminalConfig cfg = app.getConfigStore().read();
+        int posConfigIdDefault = cfg.getPosConfigId() == null ? -1 : cfg.getPosConfigId();
+        int posConfigIdForQuery = (posConfigIdOverride != null) ? posConfigIdOverride : posConfigIdDefault;
+
+        Integer tamOverride = (idTalla != null && idTalla > 0) ? idTalla : null;
+        Integer colOverride = (idColor != null && idColor > 0) ? idColor : null;
+
+        QueryParams params = new QueryParams(codeBar, posConfigIdForQuery, tamOverride, colOverride);
+        repo.consultar(params, new com.example.appservicesce.data.Callback<QueryState>() {
+            @Override
+            public void onResult(final QueryState state) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        updateUi(state);
+                    }
+                });
+            }
+        });
+    }
+
+    private void updateUi(QueryState state) {
+        if (state instanceof QueryState.Idle || state instanceof QueryState.Loading) {
+            return;
+        }
+        if (state instanceof QueryState.Result) {
+            renderResult(((QueryState.Result) state).getArticulo());
+        } else if (state instanceof QueryState.Error) {
+            QueryState.Error err = (QueryState.Error) state;
+            renderError(err.getKind(), err.getMissingFields());
+        }
+        disabledQuerty(textCodeBar);
+    }
+
+    private void renderResult(Articulo articulo) {
+        lastArticulo = articulo;
+
+        String url_image = articulo.getImageSrc();
+        String href = "";
+        String image = "REFERENCIAL";
+        if (url_image != null && !url_image.isEmpty() && !"null".equals(url_image)) {
+            href = "href='" + url_image + "'";
+            image = "SHOPIFY";
+        }
+
+        double precio = articulo.getCaaPrecio() == null ? 0d : articulo.getCaaPrecio();
+        double precioOferta = articulo.getCaaPrecioOferta() == null ? 0d : articulo.getCaaPrecioOferta();
+        String database;
+        if (precioOferta > 0) {
+            database = "<font size='50'><b><strike>" + String.format("%.0f", precio) + "</b> Bs.</strike> <b>"
+                    + String.format("%.0f", precioOferta) + "</b> Bs.</font><br>";
+        } else {
+            database = "<font size='50'><b>" + String.format("%.0f", precio) + "</b> Bs.</font><br>";
+        }
+
+        String text_1 = "<table><tbody>" +
+                "<tr><td><b><font color=#444444>PRECIO:</b> <b>" + database + "</b></font></td></tr><br>" +
+                "<tr><td><b><font color=#444444>ALMACEN:</font></b> " + safeUpper(articulo.getAlmNombre()) + "</td></tr><br>" +
+                "<tr><td><b><font color=#444444>PROOVEEDOR:</font></b> " + safeUpper(articulo.getPveNombre()) + "</td></tr><br>" +
+                "<tr><td><b><font color=#444444>MATERIAL F.:</font></b> " + safeUpper(articulo.getMafNombre()) + "</td></tr><br>" +
+                "</tbody></table>";
+
+        LinearLayout linearLayout = (LinearLayout) findViewById(R.id.linear_Layout_Details);
+        if (linearLayout != null) {
+            TextView textView1 = (TextView) linearLayout.findViewById(R.id.textViewDetails1);
+            if (textView1 != null) {
+                textView1.setTextSize(textInter);
+                textView1.setText(Html.fromHtml(text_1));
+                textView1.setTag(url_image);
+            }
+
+            String text_2 = "<table><tbody>" +
+                    "<tr><td><b><font color=#444444>TALLA:</font></b> " + safeUpper(articulo.getTamNombre()) + "</td></tr><br>" +
+                    "<tr><td><b><font color=#444444>MODELO:</font></b> " + safeUpper(articulo.getModNombre()) + "</td></tr><br>" +
+                    "<tr><td><b><font color=#444444>COLOR:</font></b> " + safeUpper(articulo.getColNombre()) + "</td></tr><br>" +
+                    "<tr><td><b><font color=#444444>IMAGEN:</font></b> <a target='_blank' " + href + " >" + image + "</a></td></tr><br>" +
+                    "<tr><td><b><font color=#444444>REFERENCIA:</font></b> " + nullToEmpty(articulo.getArtNombre()) + "</td></tr><br>" +
+                    "</tbody></table>";
+            TextView textView2 = (TextView) linearLayout.findViewById(R.id.textViewDetails2);
+            if (textView2 != null) {
+                textView2.setTextSize(textInter);
+                textView2.setText(Html.fromHtml(text_2));
+            }
+        }
+
+        if (imageView != null) {
+            imageView.setImageResource(R.drawable.ic_menu_camera);
+            if (url_image != null && !url_image.isEmpty() && !"null".equals(url_image)) {
+                final String urlFinal = url_image;
+                new Handler().postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isDestroyed()) return;
+                        new ImageLoadTask(urlFinal, imageView).execute();
+                    }
+                }, 100);
+            }
+        }
+
+        List<Shoes> listShoes = new ArrayList<Shoes>();
+        for (Disponibilidad d : articulo.getDisponibles()) {
+            Shoes s = new Shoes(
+                    d.getAlmId() == null ? 0 : d.getAlmId(),
+                    d.getAlmNombre() == null ? "" : d.getAlmNombre(),
+                    d.getTamId() == null ? 0 : d.getTamId(),
+                    d.getTamNombre() == null ? "" : d.getTamNombre(),
+                    d.getColId() == null ? 0 : d.getColId(),
+                    d.getColNombre() == null ? "" : d.getColNombre(),
+                    d.getLotCodigoBarras() == null ? "" : d.getLotCodigoBarras(),
+                    d.getPosConfigId());
+            listShoes.add(s);
+        }
+
+        deleteButtons();
+        createButtons(listShoes, textCodeBar);
+
+        Integer almId = articulo.getAlmId();
+        if (almId != null) {
+            LinearLayout ls = (LinearLayout) findViewById(R.id.linear_Layout_Buttons_Sucursal);
+            if (ls != null) {
+                Button button = (Button) ls.findViewById(bitSuc + almId);
+                if (button != null) button.callOnClick();
+                else Log.i("SUCURSAL", "Button not exist");
+            }
+        }
+    }
+
+    private void renderError(QueryState.ErrorKind kind, java.util.List<String> missingFields) {
+        String msg;
+        switch (kind) {
+            case ARTICLE_NOT_FOUND:
+                msg = getString(R.string.error_article_not_found);
+                break;
+            case NETWORK_FAILURE:
+                msg = getString(R.string.error_network_failure);
+                break;
+            case AUTHENTICATION_REJECTED:
+                msg = getString(R.string.error_authentication_rejected);
+                break;
+            case BACKEND_UNAVAILABLE:
+                msg = getString(R.string.error_backend_unavailable);
+                break;
+            case CONFIGURATION_INCOMPLETE:
+                String fields = missingFields == null || missingFields.isEmpty()
+                        ? "base_url, bearer_token, pos_config_id"
+                        : TextUtils.join(", ", missingFields);
+                msg = getString(R.string.error_configuration_incomplete, fields);
+                break;
+            case PARSE_FAILURE:
+            default:
+                msg = getString(R.string.error_parse_failure);
+                break;
+        }
+        LinearLayout linearLayout = (LinearLayout) findViewById(R.id.linear_Layout_Details);
+        if (linearLayout != null) {
+            TextView textView1 = (TextView) linearLayout.findViewById(R.id.textViewDetails1);
+            if (textView1 != null) {
+                textView1.setTextSize(textInter);
+                textView1.setText(msg);
+            }
+            TextView textView2 = (TextView) linearLayout.findViewById(R.id.textViewDetails2);
+            if (textView2 != null) {
+                textView2.setText("");
+            }
+        }
+        deleteButtons();
+    }
+
+    private static String safeUpper(String s) {
+        return s == null ? "" : s.toUpperCase();
+    }
+
+    private static String nullToEmpty(String s) {
+        return s == null ? "" : s;
+    }
 
 }

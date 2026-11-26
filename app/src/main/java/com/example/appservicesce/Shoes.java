@@ -11,8 +11,13 @@ public class Shoes {
     protected String Color;
 
     protected String lotCodigoBarras;
+    protected Integer posConfigId;
 
     public Shoes(int idAlmacen, String almacen, int idTalla, String talla, int idColor, String color, String lotCodigoBarras){
+        this(idAlmacen, almacen, idTalla, talla, idColor, color, lotCodigoBarras, null);
+    }
+
+    public Shoes(int idAlmacen, String almacen, int idTalla, String talla, int idColor, String color, String lotCodigoBarras, Integer posConfigId){
         this.idAlmacen = idAlmacen;
         this.Almacen = almacen;
         this.idTalla = idTalla;
@@ -20,6 +25,15 @@ public class Shoes {
         this.idColor = idColor;
         this.Color = color;
         this.lotCodigoBarras = lotCodigoBarras;
+        this.posConfigId = posConfigId;
+    }
+
+    public Integer getPosConfigId() {
+        return posConfigId;
+    }
+
+    public void setPosConfigId(Integer posConfigId) {
+        this.posConfigId = posConfigId;
     }
 
     public int getIdAlmacen() {
