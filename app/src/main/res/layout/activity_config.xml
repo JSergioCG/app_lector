@@ -91,19 +91,6 @@
                 android:layout_marginTop="16dp"
                 android:text="@string/config_save" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingTop="24dp"
-                android:paddingBottom="8dp"
-                android:text="Sucursal (legacy, se preserva por compatibilidad):"
-                android:textStyle="bold" />
-
-            <ListView
-                android:id="@+id/simpleListView"
-                android:layout_width="match_parent"
-                android:layout_height="400dp" />
-
         </LinearLayout>
     </ScrollView>
 

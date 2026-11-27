@@ -217,26 +217,10 @@ public class PrincipalActivity extends AppCompatActivity {
 
         }
 
-        createFile(this);
-        String data = readFile(this);
-        //Log.i("DATA", data);
-        Sucursal s = new Sucursal(0, "Central");
-        if(data.length() == 0) {
-            s = new Sucursal(0, "Central");
-            data = writeFile(this,s);
-            //Log.i("DATA", data);
-
-        }else{
-            //s = ActivityConfig.sucursals.get(10);
-            int idSuc = Integer.parseInt(data.trim());
-            s = new Sucursal(idSuc, sucursales[idSuc]);
-        }
-        //Log.i("DATA",""+ Integer.parseInt(data.trim()));
-        confAlmacen = Integer.parseInt(data.trim());
-        this.idAlmacen = confAlmacen;
-
+        // Header: muestra el pos_config_id configurado para esta terminal. Reemplaza
+        // el label legacy "Sucursal: XXX" que leia una tabla hardcodeada de 25 ids.
         textViewSucursal = (TextView) findViewById(R.id.textViewSucursal);
-        textViewSucursal.setText(textViewSucursal.getText()+" "+s.getName().toUpperCase());
+        refreshTerminalHeader();
 
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -336,6 +320,26 @@ public class PrincipalActivity extends AppCompatActivity {
     public void updateSucursal(String name){
         textViewSucursal = (TextView) findViewById(R.id.textViewSucursal);
         textViewSucursal.setText(textViewSucursal.getText()+" "+name.toUpperCase());
+    }
+
+    private void refreshTerminalHeader() {
+        if (textViewSucursal == null) return;
+        App app = App.getInstance();
+        Integer posConfigId = null;
+        if (app != null) {
+            posConfigId = app.getConfigStore().read().getPosConfigId();
+        }
+        if (posConfigId == null) {
+            textViewSucursal.setText("Terminal sin configurar (tocá aquí)");
+        } else {
+            textViewSucursal.setText("Terminal pos_config_id: " + posConfigId);
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        refreshTerminalHeader();
     }
 
     public void reloadColor(Shoes shoes, EditText textCode){
