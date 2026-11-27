@@ -63,7 +63,14 @@ public class ActivityConfig extends AppCompatActivity {
     private void bindConfigFields() {
         App app = App.getInstance();
         ConfigStore store = app == null ? null : app.getConfigStore();
-        TerminalConfig current = store == null ? TerminalConfig.empty() : store.read();
+        TerminalConfig current;
+        if (store == null) {
+            current = TerminalConfig.empty();
+        } else {
+            // En debug prellenamos base URL = emulador y pos_config_id = 1 para evitar
+            // tipearlos en cada reinstalacion. El token siempre lo pone el tecnico.
+            current = store.readWithDebugDefaults(BuildConfig.DEBUG, "http://10.0.2.2:8000", 1);
+        }
 
         editBaseUrl.setText(current.getBaseUrl());
         editToken.setText(current.getToken());

@@ -135,7 +135,7 @@ public class PrincipalActivity extends AppCompatActivity {
     private Integer posConfigIdOverride = null;
     // Ultimo resultado para re-consulta por talla/color.
     private Articulo lastArticulo = null;
-    private static final String TAG = MainActivityTabs.class.getName();
+    private static final String TAG = "PrincipalActivity";
 
     public boolean sw = true;
     public Integer sucursalEnable = -1;
@@ -1213,7 +1213,7 @@ public class PrincipalActivity extends AppCompatActivity {
         }
     }
 
-    private void renderError(QueryState.ErrorKind kind, java.util.List<String> missingFields) {
+    private void renderError(final QueryState.ErrorKind kind, java.util.List<String> missingFields) {
         String msg;
         switch (kind) {
             case ARTICLE_NOT_FOUND:
@@ -1245,6 +1245,19 @@ public class PrincipalActivity extends AppCompatActivity {
             if (textView1 != null) {
                 textView1.setTextSize(textInter);
                 textView1.setText(msg);
+                // Para CONFIGURATION_INCOMPLETE y AUTHENTICATION_REJECTED, el mensaje
+                // abre directamente ActivityConfig al ser tocado (FR-014).
+                if (kind == QueryState.ErrorKind.CONFIGURATION_INCOMPLETE
+                        || kind == QueryState.ErrorKind.AUTHENTICATION_REJECTED) {
+                    textView1.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            startActivity(new Intent(getApplicationContext(), ActivityConfig.class));
+                        }
+                    });
+                } else {
+                    textView1.setOnClickListener(null);
+                }
             }
             TextView textView2 = (TextView) linearLayout.findViewById(R.id.textViewDetails2);
             if (textView2 != null) {

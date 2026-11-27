@@ -40,6 +40,23 @@ public final class ConfigStore {
         return new TerminalConfig(baseUrl, token, posConfigId);
     }
 
+    /**
+     * Devuelve la configuracion efectiva: la persistida si existe, o los defaults de
+     * debug cuando el store esta vacio Y estamos en un build de debug. En release,
+     * siempre devuelve lo persistido tal cual (sin defaults).
+     */
+    public TerminalConfig readWithDebugDefaults(boolean isDebugBuild,
+                                                String debugBaseUrl,
+                                                Integer debugPosConfigId) {
+        TerminalConfig current = read();
+        if (!isDebugBuild) return current;
+        String baseUrl = current.getBaseUrl() == null || current.getBaseUrl().isEmpty()
+                ? debugBaseUrl : current.getBaseUrl();
+        Integer posConfigId = (current.getPosConfigId() == null || current.getPosConfigId() <= 0)
+                ? debugPosConfigId : current.getPosConfigId();
+        return new TerminalConfig(baseUrl, current.getToken(), posConfigId);
+    }
+
     public void write(TerminalConfig config) {
         if (config == null) {
             throw new IllegalArgumentException("config no puede ser null");
