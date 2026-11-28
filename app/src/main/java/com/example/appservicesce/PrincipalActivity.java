@@ -334,13 +334,15 @@ public class PrincipalActivity extends AppCompatActivity {
             posConfigId = app.getConfigStore().read().getPosConfigId();
         }
         if (posConfigId == null) {
-            textViewSucursal.setText("Terminal sin configurar (tocá aquí)");
+            textViewSucursal.setText("Sucursal: (tocá aquí para configurar)");
             return;
         }
         if (lastSucursalName != null && !lastSucursalName.isEmpty()) {
             textViewSucursal.setText("Sucursal: " + lastSucursalName.toUpperCase());
         } else {
-            textViewSucursal.setText("Sucursal pos_config_id: " + posConfigId);
+            // Todavia no tenemos el nombre (ningun escaneo exitoso). Mostramos solo
+            // "Sucursal: ..." para no sorprender al operador con un numero crudo.
+            textViewSucursal.setText("Sucursal: ...");
         }
     }
 
@@ -1119,6 +1121,7 @@ public class PrincipalActivity extends AppCompatActivity {
     private void triggerQuery(String codeBar) {
         final App app = App.getInstance();
         if (app == null) {
+            Log.w(TAG, "triggerQuery: App instance is null");
             renderError(QueryState.ErrorKind.PARSE_FAILURE, java.util.Collections.<String>emptyList());
             return;
         }
@@ -1131,6 +1134,10 @@ public class PrincipalActivity extends AppCompatActivity {
         Integer colOverride = (idColor != null && idColor > 0) ? idColor : null;
 
         QueryParams params = new QueryParams(codeBar, posConfigIdForQuery, tamOverride, colOverride);
+        Log.i(TAG, "triggerQuery: code_bar=" + codeBar
+                + " pos_config_id=" + posConfigIdForQuery
+                + " idTam=" + tamOverride + " idCol=" + colOverride
+                + " baseUrl=" + cfg.getBaseUrl());
         repo.consultar(params, new com.example.appservicesce.data.Callback<QueryState>() {
             @Override
             public void onResult(final QueryState state) {
@@ -1145,13 +1152,25 @@ public class PrincipalActivity extends AppCompatActivity {
     }
 
     private void updateUi(QueryState state) {
-        if (state instanceof QueryState.Idle || state instanceof QueryState.Loading) {
+        if (state instanceof QueryState.Idle) {
+            Log.d(TAG, "updateUi: Idle");
+            return;
+        }
+        if (state instanceof QueryState.Loading) {
+            Log.d(TAG, "updateUi: Loading");
             return;
         }
         if (state instanceof QueryState.Result) {
-            renderResult(((QueryState.Result) state).getArticulo());
+            Articulo a = ((QueryState.Result) state).getArticulo();
+            Log.i(TAG, "updateUi: Result artId=" + a.getArtId()
+                    + " artNombre=" + a.getArtNombre()
+                    + " almNombre=" + a.getAlmNombre()
+                    + " disponibles=" + a.getDisponibles().size());
+            renderResult(a);
         } else if (state instanceof QueryState.Error) {
             QueryState.Error err = (QueryState.Error) state;
+            Log.w(TAG, "updateUi: Error kind=" + err.getKind()
+                    + " missingFields=" + err.getMissingFields());
             renderError(err.getKind(), err.getMissingFields());
         }
         disabledQuerty(textCodeBar);

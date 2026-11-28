@@ -37,9 +37,12 @@ public final class ApiOdooClient {
         this.queue = queue;
     }
 
+    private static final String LOG_TAG = "ApiOdooClient";
+
     public void getArticulo(final TerminalConfig config, QueryParams params, final Callback<RequestOutcome> callback) {
         final String url = buildUrl(config.getBaseUrl(), params);
         final String token = config.getToken();
+        android.util.Log.i(LOG_TAG, "GET " + url);
 
         StringRequest request = new StringRequest(
                 Request.Method.GET,
@@ -47,12 +50,17 @@ public final class ApiOdooClient {
                 new Response.Listener<String>() {
                     @Override
                     public void onResponse(String response) {
+                        int len = response == null ? 0 : response.length();
+                        String head = response == null ? "" : response.substring(0, Math.min(200, response.length()));
+                        android.util.Log.i(LOG_TAG, "200 OK body(" + len + "ch): " + head);
                         callback.onResult(new RequestOutcome.HttpResponse(200, response));
                     }
                 },
                 new Response.ErrorListener() {
                     @Override
                     public void onErrorResponse(VolleyError error) {
+                        int status = error.networkResponse == null ? -1 : error.networkResponse.statusCode;
+                        android.util.Log.w(LOG_TAG, "HTTP error status=" + status + " cause=" + (error.getCause() == null ? error.toString() : error.getCause().toString()));
                         callback.onResult(classify(error));
                     }
                 }) {
