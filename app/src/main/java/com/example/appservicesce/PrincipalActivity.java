@@ -358,6 +358,15 @@ public class PrincipalActivity extends AppCompatActivity {
     // el header para mostrar "Sucursal: NOMBRE" en vez del pos_config_id crudo.
     private String lastSucursalName = null;
 
+    // Codigo de barras del ultimo scan exitoso. Se usa cuando el operador toca un
+    // boton de sucursal/talla/color para re-consultar, dado que textCodeBar puede
+    // estar vacio en ese momento (disabledQuerty lo limpio tras el ultimo render).
+    private String lastCodeBar = null;
+
+    // Dedup simple: no disparamos dos consultas identicas en menos de 500 ms.
+    private String lastFiredSignature = null;
+    private long lastFiredAt = 0L;
+
     private void refreshTerminalHeader() {
         if (textViewSucursal == null) return;
         App app = App.getInstance();
@@ -1160,6 +1169,19 @@ public class PrincipalActivity extends AppCompatActivity {
             renderError(QueryState.ErrorKind.PARSE_FAILURE, java.util.Collections.<String>emptyList());
             return;
         }
+        // Si el campo llego vacio (p. ej. porque disabledQuerty lo limpio despues del
+        // ultimo render) pero tenemos un codigo del ultimo scan exitoso, lo reusamos.
+        // Si tampoco hay cache, no disparamos nada: evita la llamada con code_bar=
+        // que el backend rechaza con 422.
+        String effectiveCodeBar = codeBar == null ? "" : codeBar.trim();
+        if (effectiveCodeBar.isEmpty() && lastCodeBar != null && !lastCodeBar.isEmpty()) {
+            effectiveCodeBar = lastCodeBar;
+        }
+        if (effectiveCodeBar.isEmpty()) {
+            Log.w(TAG, "triggerQuery: code_bar vacio y sin cache; no disparo");
+            return;
+        }
+
         final ArticuloRepository repo = app.getArticuloRepository();
         TerminalConfig cfg = app.getConfigStore().read();
         int posConfigIdDefault = cfg.getPosConfigId() == null ? -1 : cfg.getPosConfigId();
@@ -1168,8 +1190,20 @@ public class PrincipalActivity extends AppCompatActivity {
         Integer tamOverride = (idTalla != null && idTalla > 0) ? idTalla : null;
         Integer colOverride = (idColor != null && idColor > 0) ? idColor : null;
 
-        QueryParams params = new QueryParams(codeBar, posConfigIdForQuery, tamOverride, colOverride);
-        Log.i(TAG, "triggerQuery: code_bar=" + codeBar
+        // Dedup: si la misma combinacion de parametros se disparo hace < 500 ms,
+        // ignoramos el segundo disparo. Evita la doble consulta cuando un lector
+        // de barras emite "codigo + ENTER" (fuerza TextWatcher + IME action).
+        String signature = effectiveCodeBar + "|" + posConfigIdForQuery + "|" + tamOverride + "|" + colOverride;
+        long now = System.currentTimeMillis();
+        if (signature.equals(lastFiredSignature) && (now - lastFiredAt) < 500) {
+            Log.d(TAG, "triggerQuery: dedup de consulta identica reciente");
+            return;
+        }
+        lastFiredSignature = signature;
+        lastFiredAt = now;
+
+        QueryParams params = new QueryParams(effectiveCodeBar, posConfigIdForQuery, tamOverride, colOverride);
+        Log.i(TAG, "triggerQuery: code_bar=" + effectiveCodeBar
                 + " pos_config_id=" + posConfigIdForQuery
                 + " idTam=" + tamOverride + " idCol=" + colOverride
                 + " baseUrl=" + cfg.getBaseUrl());
@@ -1224,6 +1258,11 @@ public class PrincipalActivity extends AppCompatActivity {
         if (articulo.getAlmNombre() != null && !articulo.getAlmNombre().isEmpty()) {
             lastSucursalName = articulo.getAlmNombre();
             refreshTerminalHeader();
+        }
+        // Cachear el codigo de barras del articulo mostrado para que los botones de
+        // sucursal/talla/color puedan re-consultar aun cuando el campo quede vacio.
+        if (articulo.getLotCodigoBarras() != null && !articulo.getLotCodigoBarras().isEmpty()) {
+            lastCodeBar = articulo.getLotCodigoBarras();
         }
 
         String url_image = articulo.getImageSrc();
