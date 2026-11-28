@@ -87,7 +87,9 @@ public class ActivityConfig extends AppCompatActivity {
 
     private void saveConfig() {
         String baseUrl = editBaseUrl.getText().toString().trim();
-        String token = editToken.getText().toString();
+        // Trim del token: al pegar desde la terminal suele venir con newline/espacios
+        // al final que Sanctum rechaza como 401.
+        String token = editToken.getText().toString().trim();
         String posConfigRaw = editPosConfigId.getText().toString().trim();
 
         if (!isValidBaseUrl(baseUrl)) {

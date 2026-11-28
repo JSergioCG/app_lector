@@ -254,9 +254,9 @@ public class PrincipalActivity extends AppCompatActivity {
             @Override
             public void onTextChanged(CharSequence s, int i, int i1, int i2) {
                 Log.i("aqui",s.toString());
-                // Dispatch automatico heredado: codigo de 13 chars (lectores de barras
-                // viejos ya emiten exactamente 13). Para otros largos, usar Enter.
-                if(s.length() == 13){
+                // Dispatch automatico: a partir de 5 chars ya se considera un codigo
+                // potencialmente valido. Para refinar, el usuario puede apretar Enter.
+                if(s.length() > 4){
                     triggerQuery(textCodeBar.getText().toString());
                 }
             }
