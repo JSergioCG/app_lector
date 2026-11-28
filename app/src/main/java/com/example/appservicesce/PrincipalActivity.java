@@ -252,11 +252,14 @@ public class PrincipalActivity extends AppCompatActivity {
             }
 
             @Override
-            public void onTextChanged(CharSequence s, int i, int i1, int i2) {
-                Log.i("aqui",s.toString());
-                // Dispatch automatico: a partir de 5 chars ya se considera un codigo
-                // potencialmente valido. Para refinar, el usuario puede apretar Enter.
-                if(s.length() > 4){
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                Log.i("aqui", s.toString());
+                // Disparo automatico SOLO cuando el evento inserta varios caracteres de
+                // golpe (count > 1): lector de barras pegando el codigo entero, o un
+                // paste del portapapeles. El tipeo manual (count == 1 por tecla) no
+                // dispara; el operador cierra con Enter / IME action para buscar.
+                // Minimo 5 caracteres totales en cualquier caso.
+                if (count > 1 && s.length() > 4) {
                     triggerQuery(textCodeBar.getText().toString());
                 }
             }
