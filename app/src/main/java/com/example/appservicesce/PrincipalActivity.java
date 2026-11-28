@@ -34,6 +34,9 @@ import android.text.Html;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.method.LinkMovementMethod;
+import android.view.KeyEvent;
+import android.view.inputmethod.EditorInfo;
+import android.widget.TextView.OnEditorActionListener;
 import android.util.Base64;
 import android.util.Log;
 import android.util.SparseArray;
@@ -251,6 +254,8 @@ public class PrincipalActivity extends AppCompatActivity {
             @Override
             public void onTextChanged(CharSequence s, int i, int i1, int i2) {
                 Log.i("aqui",s.toString());
+                // Dispatch automatico heredado: codigo de 13 chars (lectores de barras
+                // viejos ya emiten exactamente 13). Para otros largos, usar Enter.
                 if(s.length() == 13){
                     triggerQuery(textCodeBar.getText().toString());
                 }
@@ -259,6 +264,30 @@ public class PrincipalActivity extends AppCompatActivity {
             @Override
             public void afterTextChanged(Editable s) {
 
+            }
+        });
+
+        // Dispatch manual: apretar Enter (o Done/Search/Go del teclado) dispara la
+        // consulta con lo que haya en el campo, sin importar el largo. Util para
+        // tipear codigos de prueba cuando no hay lector de barras real.
+        textCodeBar.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        textCodeBar.setOnEditorActionListener(new android.widget.TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(android.widget.TextView v, int actionId, KeyEvent event) {
+                boolean fired =
+                        actionId == EditorInfo.IME_ACTION_SEARCH
+                        || actionId == EditorInfo.IME_ACTION_DONE
+                        || actionId == EditorInfo.IME_ACTION_GO
+                        || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+                                && event.getAction() == KeyEvent.ACTION_DOWN);
+                if (fired) {
+                    String code = textCodeBar.getText().toString().trim();
+                    if (!code.isEmpty()) {
+                        triggerQuery(code);
+                    }
+                    return true;
+                }
+                return false;
             }
         });
 
