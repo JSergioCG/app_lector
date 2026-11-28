@@ -631,8 +631,11 @@ public class PrincipalActivity extends AppCompatActivity {
                 buttonC.setPadding(10,10,10,10);
 
                 //Log.i("Color",shoes.getColor());
-                int index = Arrays.asList(color).indexOf(shoes.getColor());
-                String hexa = hexadecimal[index];
+                // Defensa contra colores no catalogados (feature 001): si el color
+                // viene en null o no esta en la lista predefinida de 20, usamos gris
+                // neutro en vez de crashear con ArrayIndexOutOfBoundsException.
+                int index = shoes.getColor() == null ? -1 : Arrays.asList(color).indexOf(shoes.getColor());
+                String hexa = index >= 0 ? hexadecimal[index] : "#CCCCCC";
                 //Log.i("Hexa",hexa);
                 String textColor = "#FFFFFF";
                 if(hexa.equals("#FFFFFF"))
@@ -1192,18 +1195,25 @@ public class PrincipalActivity extends AppCompatActivity {
             Log.d(TAG, "updateUi: Loading");
             return;
         }
-        if (state instanceof QueryState.Result) {
-            Articulo a = ((QueryState.Result) state).getArticulo();
-            Log.i(TAG, "updateUi: Result artId=" + a.getArtId()
-                    + " artNombre=" + a.getArtNombre()
-                    + " almNombre=" + a.getAlmNombre()
-                    + " disponibles=" + a.getDisponibles().size());
-            renderResult(a);
-        } else if (state instanceof QueryState.Error) {
-            QueryState.Error err = (QueryState.Error) state;
-            Log.w(TAG, "updateUi: Error kind=" + err.getKind()
-                    + " missingFields=" + err.getMissingFields());
-            renderError(err.getKind(), err.getMissingFields());
+        try {
+            if (state instanceof QueryState.Result) {
+                Articulo a = ((QueryState.Result) state).getArticulo();
+                Log.i(TAG, "updateUi: Result artId=" + a.getArtId()
+                        + " artNombre=" + a.getArtNombre()
+                        + " almNombre=" + a.getAlmNombre()
+                        + " disponibles=" + a.getDisponibles().size());
+                renderResult(a);
+            } else if (state instanceof QueryState.Error) {
+                QueryState.Error err = (QueryState.Error) state;
+                Log.w(TAG, "updateUi: Error kind=" + err.getKind()
+                        + " missingFields=" + err.getMissingFields());
+                renderError(err.getKind(), err.getMissingFields());
+            }
+        } catch (RuntimeException e) {
+            // Defensa de superficie: cualquier excepcion al pintar no debe matar el APK.
+            // Loguea el stack trace completo y renderiza un error de parseo generico.
+            Log.e(TAG, "updateUi: excepcion al renderizar el estado " + state, e);
+            renderError(QueryState.ErrorKind.PARSE_FAILURE, java.util.Collections.<String>emptyList());
         }
         disabledQuerty(textCodeBar);
     }
