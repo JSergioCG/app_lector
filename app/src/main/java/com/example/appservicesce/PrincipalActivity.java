@@ -1305,14 +1305,15 @@ public class PrincipalActivity extends AppCompatActivity {
         deleteButtons();
         createButtons(listShoes, textCodeBar);
 
+        // Resaltar visualmente la sucursal del resultado SIN re-disparar la consulta.
+        // El button.callOnClick() que estaba antes ejecutaba el click handler, que
+        // ahora llama a triggerQuery(), generando un loop infinito (render -> click
+        // programatico -> re-query -> render -> ...). En su lugar, actualizamos el
+        // estado interno y el filtrado visual a mano.
         Integer almId = articulo.getAlmId();
         if (almId != null) {
-            LinearLayout ls = (LinearLayout) findViewById(R.id.linear_Layout_Buttons_Sucursal);
-            if (ls != null) {
-                Button button = (Button) ls.findViewById(bitSuc + almId);
-                if (button != null) button.callOnClick();
-                else Log.i("SUCURSAL", "Button not exist");
-            }
+            idAlmacen = almId;
+            enabledButtons(listShoes, almId, -1, -1);
         }
     }
 
