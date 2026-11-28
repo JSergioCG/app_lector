@@ -322,6 +322,10 @@ public class PrincipalActivity extends AppCompatActivity {
         textViewSucursal.setText(textViewSucursal.getText()+" "+name.toUpperCase());
     }
 
+    // Nombre de la sucursal cacheado desde la ultima respuesta exitosa; se usa en
+    // el header para mostrar "Sucursal: NOMBRE" en vez del pos_config_id crudo.
+    private String lastSucursalName = null;
+
     private void refreshTerminalHeader() {
         if (textViewSucursal == null) return;
         App app = App.getInstance();
@@ -331,8 +335,12 @@ public class PrincipalActivity extends AppCompatActivity {
         }
         if (posConfigId == null) {
             textViewSucursal.setText("Terminal sin configurar (tocá aquí)");
+            return;
+        }
+        if (lastSucursalName != null && !lastSucursalName.isEmpty()) {
+            textViewSucursal.setText("Sucursal: " + lastSucursalName.toUpperCase());
         } else {
-            textViewSucursal.setText("Terminal pos_config_id: " + posConfigId);
+            textViewSucursal.setText("Sucursal pos_config_id: " + posConfigId);
         }
     }
 
@@ -340,6 +348,31 @@ public class PrincipalActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         refreshTerminalHeader();
+        // Si la config esta completa y hay texto en el campo, re-disparar la consulta
+        // para que el resultado refleje la configuracion actual (p. ej. tras volver
+        // de ActivityConfig despues de corregir un "configuracion incompleta").
+        App app = App.getInstance();
+        if (app == null) return;
+        if (!app.getConfigStore().read().isComplete()) return;
+        CharSequence current = textCodeBar == null ? null : textCodeBar.getText();
+        if (current == null || current.length() != 13) {
+            // Limpiar el mensaje de error anterior cuando ya no corresponde.
+            clearResultArea();
+            return;
+        }
+        triggerQuery(current.toString());
+    }
+
+    private void clearResultArea() {
+        LinearLayout linearLayout = (LinearLayout) findViewById(R.id.linear_Layout_Details);
+        if (linearLayout == null) return;
+        TextView textView1 = (TextView) linearLayout.findViewById(R.id.textViewDetails1);
+        if (textView1 != null) {
+            textView1.setText("");
+            textView1.setOnClickListener(null);
+        }
+        TextView textView2 = (TextView) linearLayout.findViewById(R.id.textViewDetails2);
+        if (textView2 != null) textView2.setText("");
     }
 
     public void reloadColor(Shoes shoes, EditText textCode){
@@ -1126,6 +1159,11 @@ public class PrincipalActivity extends AppCompatActivity {
 
     private void renderResult(Articulo articulo) {
         lastArticulo = articulo;
+        // Cachear el nombre de la sucursal para el header y refrescar.
+        if (articulo.getAlmNombre() != null && !articulo.getAlmNombre().isEmpty()) {
+            lastSucursalName = articulo.getAlmNombre();
+            refreshTerminalHeader();
+        }
 
         String url_image = articulo.getImageSrc();
         String href = "";
