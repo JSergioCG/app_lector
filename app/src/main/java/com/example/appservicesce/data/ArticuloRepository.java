@@ -1,5 +1,7 @@
 package com.example.appservicesce.data;
 
+import android.util.Log;
+
 import com.example.appservicesce.config.ConfigStore;
 import com.example.appservicesce.config.TerminalConfig;
 import com.example.appservicesce.model.Articulo;
@@ -64,6 +66,9 @@ public final class ArticuloRepository {
                 }
                 return new QueryState.Result(articulo);
             } catch (ParseException e) {
+                String body = http.getBody();
+                String head = body == null ? "" : body.substring(0, Math.min(500, body.length()));
+                Log.e("ArticuloRepository", "ParseException: " + e.getMessage() + " | body head: " + head, e);
                 return new QueryState.Error(QueryState.ErrorKind.PARSE_FAILURE);
             }
         }

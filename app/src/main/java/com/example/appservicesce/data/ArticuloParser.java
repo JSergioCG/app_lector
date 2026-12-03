@@ -76,20 +76,28 @@ public final class ArticuloParser {
         if (root.isNull("disponibles")) {
             return new ArrayList<>();
         }
-        String embedded;
-        try {
-            embedded = root.getString("disponibles");
-        } catch (JSONException e) {
-            throw new ParseException("Campo disponibles con tipo inesperado", e);
-        }
-        if (embedded.trim().isEmpty()) {
-            return new ArrayList<>();
-        }
+        // El contrato canonico dice "string JSON embebido" (compat legacy), pero el
+        // backend puede devolverlo tambien como array nativo si en algun momento se
+        // deja de respetar ese detalle. Soportamos las dos formas para no romper.
         JSONArray array;
-        try {
-            array = new JSONArray(embedded);
-        } catch (JSONException e) {
-            throw new ParseException("Campo disponibles no es un array JSON", e);
+        Object raw = root.opt("disponibles");
+        if (raw instanceof JSONArray) {
+            array = (JSONArray) raw;
+        } else {
+            String embedded;
+            try {
+                embedded = root.getString("disponibles");
+            } catch (JSONException e) {
+                throw new ParseException("Campo disponibles con tipo inesperado", e);
+            }
+            if (embedded.trim().isEmpty()) {
+                return new ArrayList<>();
+            }
+            try {
+                array = new JSONArray(embedded);
+            } catch (JSONException e) {
+                throw new ParseException("Campo disponibles no es un array JSON", e);
+            }
         }
         List<Disponibilidad> out = new ArrayList<>(array.length());
         for (int i = 0; i < array.length(); i++) {
