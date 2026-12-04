@@ -1315,8 +1315,10 @@ public class PrincipalActivity extends AppCompatActivity {
 
         if (imageView != null) {
             imageView.setImageResource(R.drawable.ic_menu_camera);
+            Log.i(TAG, "renderResult: image_src=" + url_image);
             if (url_image != null && !url_image.isEmpty() && !"null".equals(url_image)) {
                 final String urlFinal = url_image;
+                Log.i(TAG, "renderResult: cargando imagen remota " + urlFinal);
                 new Handler().postDelayed(new Runnable() {
                     @Override
                     public void run() {
@@ -1324,6 +1326,8 @@ public class PrincipalActivity extends AppCompatActivity {
                         new ImageLoadTask(urlFinal, imageView).execute();
                     }
                 }, 100);
+            } else {
+                Log.i(TAG, "renderResult: sin image_src, se mantiene placeholder");
             }
         }
 
