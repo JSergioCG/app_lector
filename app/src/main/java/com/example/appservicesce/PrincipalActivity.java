@@ -1318,12 +1318,16 @@ public class PrincipalActivity extends AppCompatActivity {
             Log.i(TAG, "renderResult: image_src=" + url_image);
             if (url_image != null && !url_image.isEmpty() && !"null".equals(url_image)) {
                 final String urlFinal = url_image;
+                // Usar el mismo token Bearer que el endpoint principal: el endpoint de
+                // imagen vive detras del mismo Sanctum y sin el header responde 401.
+                final String bearer = App.getInstance() == null ? null
+                        : App.getInstance().getConfigStore().read().getToken();
                 Log.i(TAG, "renderResult: cargando imagen remota " + urlFinal);
                 new Handler().postDelayed(new Runnable() {
                     @Override
                     public void run() {
                         if (isDestroyed()) return;
-                        new ImageLoadTask(urlFinal, imageView).execute();
+                        new ImageLoadTask(urlFinal, imageView, bearer).execute();
                     }
                 }, 100);
             } else {
