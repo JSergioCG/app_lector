@@ -1349,8 +1349,12 @@ public class PrincipalActivity extends AppCompatActivity {
         // ahora llama a triggerQuery(), generando un loop infinito (render -> click
         // programatico -> re-query -> render -> ...). En su lugar, actualizamos el
         // estado interno y el filtrado visual a mano.
+        // IMPORTANT: enabledButtons() asume que existe un boton para el almId, lo
+        // que solo es cierto cuando createButtons() lo creo. Si no hay
+        // disponibilidades, no hay botones y la llamada crashea con NPE. Por eso
+        // solo invocamos cuando la lista no esta vacia.
         Integer almId = articulo.getAlmId();
-        if (almId != null) {
+        if (almId != null && !listShoes.isEmpty()) {
             idAlmacen = almId;
             enabledButtons(listShoes, almId, -1, -1);
         }
