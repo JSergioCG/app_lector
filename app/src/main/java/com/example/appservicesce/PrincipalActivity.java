@@ -245,6 +245,14 @@ public class PrincipalActivity extends AppCompatActivity {
         imageView = (ImageView) findViewById(R.id.imageViewPicture);
         textCodeBar = (EditText)findViewById(R.id.editTextCode);
 
+        // Auto-prefill de codigo de prueba: SOLO en builds de debug (FR-017) y
+        // ANTES de registrar el TextWatcher, para que el prefill no se interprete
+        // como un paste del scanner y dispare la consulta al abrir la app. El
+        // operador escanea o presiona Enter para buscar de verdad.
+        if (BuildConfig.DEBUG) {
+            textCodeBar.setText("294672I24R611");
+        }
+
         textCodeBar.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -315,6 +323,7 @@ public class PrincipalActivity extends AppCompatActivity {
 
 
         /*listViewConfig=(ListView)findViewById(R.id.listViewConfig);
+
         textViewConfig=(TextView)findViewById(R.id.itemTextView);
         listItemConfig = getResources().getStringArray(R.array.array_sucursal);
         final ArrayAdapter<String> adapter = new ArrayAdapter<String>(this,
@@ -341,11 +350,9 @@ public class PrincipalActivity extends AppCompatActivity {
             }
         });*/
 
-        // Auto-prefill de codigo de prueba: solo en builds de debug (FR-017).
-        if (BuildConfig.DEBUG) {
-            textCodeBar.setText("294672I24R611");
-            //textCodeBar.setText("183940I24R607");
-        }
+        // El prefill de debug se hace mas arriba, antes del TextWatcher, para
+        // que al abrir la app no se dispare una consulta sin que el operador
+        // haya escaneado nada.
 
     }
 
@@ -366,6 +373,12 @@ public class PrincipalActivity extends AppCompatActivity {
     // Dedup simple: no disparamos dos consultas identicas en menos de 500 ms.
     private String lastFiredSignature = null;
     private long lastFiredAt = 0L;
+
+    // URL de la ultima imagen que cargamos con exito. Si el proximo resultado
+    // trae el mismo image_src (p. ej. cambio de sucursal o talla del mismo
+    // articulo), evitamos lanzar otro ImageLoadTask: la imagen ya esta pintada
+    // y recargarla solo genera un "parpadeo" visual en blanco sin aportar nada.
+    private String lastImageUrl = null;
 
     private void refreshTerminalHeader() {
         if (textViewSucursal == null) return;
@@ -391,19 +404,15 @@ public class PrincipalActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         refreshTerminalHeader();
-        // Si la config esta completa y hay texto en el campo, re-disparar la consulta
-        // para que el resultado refleje la configuracion actual (p. ej. tras volver
-        // de ActivityConfig despues de corregir un "configuracion incompleta").
+        // Al abrir la app o volver de otra Activity NO disparamos la consulta
+        // automaticamente: el operador busca cuando escanea un codigo o presiona
+        // Enter. Solo limpiamos el area de error si la config esta incompleta,
+        // para que un mensaje viejo no quede visible tras arreglar la config.
         App app = App.getInstance();
         if (app == null) return;
-        if (!app.getConfigStore().read().isComplete()) return;
-        CharSequence current = textCodeBar == null ? null : textCodeBar.getText();
-        if (current == null || current.length() != 13) {
-            // Limpiar el mensaje de error anterior cuando ya no corresponde.
+        if (!app.getConfigStore().read().isComplete()) {
             clearResultArea();
-            return;
         }
-        triggerQuery(current.toString());
     }
 
     private void clearResultArea() {
@@ -1314,24 +1323,30 @@ public class PrincipalActivity extends AppCompatActivity {
         }
 
         if (imageView != null) {
-            imageView.setImageResource(R.drawable.ic_menu_camera);
-            Log.i(TAG, "renderResult: image_src=" + url_image);
-            if (url_image != null && !url_image.isEmpty() && !"null".equals(url_image)) {
-                final String urlFinal = url_image;
-                // Usar el mismo token Bearer que el endpoint principal: el endpoint de
-                // imagen vive detras del mismo Sanctum y sin el header responde 401.
+            String newImageUrl = (url_image == null || url_image.isEmpty() || "null".equals(url_image))
+                    ? null : url_image;
+            Log.i(TAG, "renderResult: image_src=" + newImageUrl + " (anterior=" + lastImageUrl + ")");
+            boolean imageChanged = !java.util.Objects.equals(newImageUrl, lastImageUrl);
+            if (!imageChanged) {
+                // Mismo articulo / misma imagen (p. ej. cambio de sucursal o talla).
+                // Dejamos la imagen actual intacta: nada de placeholder ni re-download.
+                Log.d(TAG, "renderResult: image_src sin cambios, no recargo");
+            } else if (newImageUrl == null) {
+                // La nueva disponibilidad no trae imagen: blanqueamos.
+                imageView.setImageResource(R.drawable.ic_menu_camera);
+                lastImageUrl = null;
+                Log.i(TAG, "renderResult: sin image_src, mantengo placeholder");
+            } else {
+                // Cambio real de imagen: placeholder + descarga en paralelo. El resto
+                // del render (textos, botones) no espera a esta AsyncTask.
+                imageView.setImageResource(R.drawable.ic_menu_camera);
+                lastImageUrl = newImageUrl;
+                final String urlFinal = newImageUrl;
+                // Mismo token Bearer que el endpoint principal (Sanctum).
                 final String bearer = App.getInstance() == null ? null
                         : App.getInstance().getConfigStore().read().getToken();
                 Log.i(TAG, "renderResult: cargando imagen remota " + urlFinal);
-                new Handler().postDelayed(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (isDestroyed()) return;
-                        new ImageLoadTask(urlFinal, imageView, bearer).execute();
-                    }
-                }, 100);
-            } else {
-                Log.i(TAG, "renderResult: sin image_src, se mantiene placeholder");
+                new ImageLoadTask(urlFinal, imageView, bearer).execute();
             }
         }
 
