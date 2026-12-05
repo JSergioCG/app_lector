@@ -245,13 +245,9 @@ public class PrincipalActivity extends AppCompatActivity {
         imageView = (ImageView) findViewById(R.id.imageViewPicture);
         textCodeBar = (EditText)findViewById(R.id.editTextCode);
 
-        // Auto-prefill de codigo de prueba: SOLO en builds de debug (FR-017) y
-        // ANTES de registrar el TextWatcher, para que el prefill no se interprete
-        // como un paste del scanner y dispare la consulta al abrir la app. El
-        // operador escanea o presiona Enter para buscar de verdad.
-        if (BuildConfig.DEBUG) {
-            textCodeBar.setText("294672I24R611");
-        }
+        // El campo queda vacio al iniciar. El operador escanea o tipea y presiona
+        // Enter para buscar. Ya no se prellena en debug: generaba confusion al
+        // abrir la app con un codigo que podia o no corresponder a un articulo real.
 
         textCodeBar.addTextChangedListener(new TextWatcher() {
             @Override
@@ -306,15 +302,12 @@ public class PrincipalActivity extends AppCompatActivity {
         //txt.setMovementMethod(LinkMovementMethod.getInstance());
         txt.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                /*Intent browserIntent = new Intent(Intent.ACTION_VIEW);
-                String url_tag = v.getTag().toString();
-                browserIntent.setData(Uri.parse(url_tag));
-                startActivity(browserIntent);
-                //disabledQuerty(textCodeBar);*/
-                Intent openSucursal = new Intent(getApplicationContext(),ActivityConfig.class);
+                // Abre la pantalla de configuracion SIN cerrar PrincipalActivity.
+                // El finish() previo dejaba la pila vacia: al guardar en Config
+                // y hacer finish() alli, no habia activity al que volver y la app
+                // se cerraba. Ahora al guardar vuelve a esta Activity.
+                Intent openSucursal = new Intent(getApplicationContext(), ActivityConfig.class);
                 startActivity(openSucursal);
-
-                finish();
             }
         });
 
@@ -649,10 +642,16 @@ public class PrincipalActivity extends AppCompatActivity {
                 buttonC.setPadding(10,10,10,10);
 
                 //Log.i("Color",shoes.getColor());
-                // Defensa contra colores no catalogados (feature 001): si el color
-                // viene en null o no esta en la lista predefinida de 20, usamos gris
-                // neutro en vez de crashear con ArrayIndexOutOfBoundsException.
-                int index = shoes.getColor() == null ? -1 : Arrays.asList(color).indexOf(shoes.getColor());
+                // El backend devuelve el color "fantasia" (p. ej. "Azul Rey",
+                // "Rosa Pastel", "Verde Oliva") y nuestra paleta tiene 20 colores
+                // base. Normalizamos sin acentos / mayusculas y buscamos un color
+                // base como palabra dentro del nombre fantasia; si matchea usamos
+                // ese hex, si no cae a gris neutro. Esto reemplaza al indexOf exacto
+                // que devolvia -1 para casi todo y pintaba todo gris.
+                int index = findColorIndex(color, shoes.getColor());
+                if (index < 0) {
+                    Log.w("ColorMatch", "sin match para '" + shoes.getColor() + "' (se pinta gris)");
+                }
                 String hexa = index >= 0 ? hexadecimal[index] : "#CCCCCC";
                 //Log.i("Hexa",hexa);
                 String textColor = "#FFFFFF";
@@ -1443,6 +1442,45 @@ public class PrincipalActivity extends AppCompatActivity {
 
     private static String nullToEmpty(String s) {
         return s == null ? "" : s;
+    }
+
+    /**
+     * Mapea un nombre de color (posiblemente "fantasia", p. ej. "Azul Rey",
+     * "Rosa Pastel", "Verde Oliva") a un indice en la paleta base pasada. Hace
+     * primero match exacto normalizado y despues busca cada color base como
+     * palabra dentro del nombre. Devuelve -1 si no hay match razonable.
+     */
+    static int findColorIndex(String[] palette, String name) {
+        String n = normalizeColorName(name);
+        if (n.isEmpty()) return -1;
+        // Pase 1: match exacto normalizado.
+        for (int i = 0; i < palette.length; i++) {
+            if (n.equals(normalizeColorName(palette[i]))) return i;
+        }
+        // Pase 2: color base como palabra (prefijo, sufijo, o bordeada por espacios).
+        for (int i = 0; i < palette.length; i++) {
+            String p = normalizeColorName(palette[i]);
+            if (p.isEmpty()) continue;
+            if (n.startsWith(p + " ")
+                    || n.endsWith(" " + p)
+                    || n.contains(" " + p + " ")) {
+                return i;
+            }
+        }
+        // Pase 3: contiene (ultimo recurso, para "verdoso" -> "verde", etc.).
+        for (int i = 0; i < palette.length; i++) {
+            String p = normalizeColorName(palette[i]);
+            if (p.isEmpty()) continue;
+            if (n.contains(p)) return i;
+        }
+        return -1;
+    }
+
+    private static String normalizeColorName(String s) {
+        if (s == null) return "";
+        String n = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "");
+        return n.toLowerCase().trim();
     }
 
 }
