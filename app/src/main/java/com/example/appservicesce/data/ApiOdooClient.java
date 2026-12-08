@@ -29,7 +29,18 @@ import java.util.Map;
 public final class ApiOdooClient {
 
     private static final String ARTICULO_PATH = "/api/v1/articulo";
-    private static final int TIMEOUT_MS = 10_000;
+    // Timeout por intento. 15s absorbe el cold-start tipico de Laravel + Sanctum
+    // (autoload, boot PHP-FPM, handshake TLS) cuando la terminal acaba de abrir la
+    // app o de guardar la configuracion y dispara el primer scan. En requests
+    // posteriores (backend caliente) responde en <1s y el 15s nunca se consume.
+    private static final int TIMEOUT_MS = 15_000;
+    // Un reintento transparente al operador: si el primer intento timeoutea por
+    // cold-start, el segundo encuentra el backend ya despierto y resuelve sin que
+    // el usuario tenga que volver a escanear. Antes estaba en 0 y cualquier blip
+    // de WiFi o PHP-FPM durmiendo se traducia en "Fallo de red" que confundia al
+    // operador (reintentaba a mano 2-3 veces y "misteriosamente" recien ahi anda).
+    private static final int MAX_RETRIES = 1;
+    private static final float BACKOFF_MULT = 1f;
 
     private final RequestQueue queue;
 
@@ -73,7 +84,7 @@ public final class ApiOdooClient {
             }
         };
 
-        request.setRetryPolicy(new DefaultRetryPolicy(TIMEOUT_MS, 0, 1f));
+        request.setRetryPolicy(new DefaultRetryPolicy(TIMEOUT_MS, MAX_RETRIES, BACKOFF_MULT));
         queue.add(request);
     }
 
