@@ -55,8 +55,9 @@ error, ver [quickstart.md](specs/001-app_lector_integracion_api_odoo/quickstart.
   [`res/xml/network_security_config.xml`](app/src/main/res/xml/network_security_config.xml).
   El overlay de debug (`app/src/debug/res/xml/`) añade `localhost`,
   `127.0.0.1` y `10.0.2.2`.
-- El auto-prefill de código de prueba (`294672I24R611`) está gateado por
-  `BuildConfig.DEBUG` y no viaja en builds de release.
+- El campo de código de barras arranca vacío en todos los builds (no hay
+  auto-prefill de pruebas); se dispara una consulta sólo al escanear
+  (paste de >1 caracter) o al presionar Enter / Done / Search en el teclado.
 
 ## Estructura relevante
 
